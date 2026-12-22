@@ -203,7 +203,7 @@ namespace Ginga.Core.Tests
 
         private static void TestJsonConfigs()
         {
-            string baseDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Assets/Data/Configs"));
+            string baseDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../data/configs"));
             foreach (string file in new[] { "physics_core.json", "archetypes_builds.json" })
             {
                 string fullPath = Path.Combine(baseDir, file);

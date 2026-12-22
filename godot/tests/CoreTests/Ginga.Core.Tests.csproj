@@ -5,6 +5,6 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Assets/Scripts/Core/Ginga.Core.csproj" />
+    <ProjectReference Include="../../scripts/core/Ginga.Core.csproj" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
 # Game Design Document (GDD) — *Ginga na Areia*
 
-> **Status:** Especificação Completa v1.0 (Todas as 7 Etapas Concluídas — Pronto para Vertical Slice em Unity C#)  
+> **Status:** Especificação Completa v1.0 (Todas as 7 Etapas Concluídas — Vertical Slice em Godot 4 (.NET / C#))  
 > **Gênero:** Futevôlei Arcade / Roguelite 2v2  
 > **Plataforma-Alvo:** PC (Steam — Gamepad + Teclado), com portas abertas para Consoles  
 > **Modos:** Single-Player (`1P + IA`), Co-op Local & Online (`2P vs. IA`) e PvP 2v2 *Draft de Orla* *(Fase 2)*  
@@ -24,7 +24,7 @@
 | **04** | [04-ia-parceiro-inimigos.md](specs/04-ia-parceiro-inimigos.md) | FSM do Parceiro IA, arbitragem "quem vai na bola", pings *"Sobe!"* / *"Solta!"* (sem gastar Ginga sozinho), *Cegueira Justa* dos inimigos e escalada de dificuldade (Biomas 1–4). |
 | **05** | [05-multiplayer-pvp.md](specs/05-multiplayer-pvp.md) | Co-op Local com 2 cursores simultâneos, Online **Steam Relay P2P + Rollback Netcode (`120 Hz`)**, reconexão com IA e Modo PvP 2v2 **Draft de Orla** (Md5 sets de 5 estilo *Rounds*). |
 | **06** | [06-ux-audio-acessibilidade.md](specs/06-ux-audio-acessibilidade.md) | Fluxo de 11 telas (6 do Stitch + 5 complementares), Treino de 60s com o *Zé do Isopor*, trilha brasileira dinâmica em 4 camadas + locução PT-BR/EN, acessibilidade e **Modo Brisa**. |
-| **07** | [07-arquitetura-mvp.md](specs/07-arquitetura-mvp.md) | Arquitetura **Unity (C#)** separando `Ginga.Core` (`120 Hz` puro) da camada visual, pipeline data-driven JSON, escopo do **Vertical Slice (Greybox Estilizado)** e critérios do *Fun Test*. |
+| **07** | [07-arquitetura-mvp.md](specs/07-arquitetura-mvp.md) | Arquitetura **Godot 4 (.NET / C#) + GodotSteam** separando `Ginga.Core` (`120 Hz` puro) da camada visual, pipeline data-driven JSON, escopo do **Vertical Slice (Greybox Estilizado)** e critérios do *Fun Test*. |
 
 ---
 
@@ -36,4 +36,4 @@
 
 ## 4. Próximo Passo: Iniciar o Marco 1 (Vertical Slice)
 
-Todas as decisões de design e arquitetura estão fechadas. O próximo passo técnico é inicializar o projeto Unity (`unity/`) seguindo [07-arquitetura-mvp.md](specs/07-arquitetura-mvp.md), começando pelo núcleo determinístico `Ginga.Core` (`120 Hz`) e os testes unitários de física/regras.
+Todas as decisões de design e arquitetura estão fechadas. O próximo passo técnico é evoluir o projeto Godot 4 (`godot/`) seguindo [07-arquitetura-mvp.md](specs/07-arquitetura-mvp.md), começando pelo núcleo determinístico `Ginga.Core` (`120 Hz`) e os testes unitários de física/regras.

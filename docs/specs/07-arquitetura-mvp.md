@@ -1,4 +1,4 @@
-# Etapa 7 — Decisões Técnicas, Engine (Unity C#) & Escopo do Vertical Slice (MVP)
+# Etapa 7 — Decisões Técnicas, Engine (Godot 4 .NET / C#) & Escopo do Vertical Slice (MVP)
 
 > **Status:** Especificação v1.0 (Aprovada via alinhamento interativo)  
 > **Dependências:** Todas as especificações anteriores (`01` a `06`) e [STITCH_DESIGN.md](../STITCH_DESIGN.md)
@@ -9,19 +9,19 @@
 
 | Pilar | Decisão | Justificativa Técnica |
 | :--- | :--- | :--- |
-| **Engine & Linguagem** | **Unity (C# — URP)** | Ecossistema maduro para PC/Steam e Consoles, câmera 2.5D inclinada com sprites 2D estilizados (estilo *Don't Starve*/*Hades*), e fácil separação de um núcleo C# puro determinístico para Rollback Netcode. |
+| **Engine & Linguagem** | **Godot 4 (.NET / C#)** | Engine open-source (licença MIT), leve e sem custos/royalties; excelente suporte a câmera 2.5D inclinada com sprites 2D estilizados (estilo *Don't Starve*/*Hades*), integração via **GodotSteam** para PC/Steam e separação limpa de um núcleo C# puro determinístico para Rollback Netcode. |
 | **Escopo do Vertical Slice (MVP #1)** | **Fatia Jogável Enxuta (*Core Feel*)** | Validar primeiro se o loop **Tempo de Bola + 3 Toques + Shark Attack Meteoro + Bênção** é genuinamente viciante antes de produzir 4 biomas, 4 chefes e 30+ itens. |
 | **Arte no Protótipo** | **Greybox Estilizado (Paleta oficial Stitch)** | Foco total em leitura espacial (sombra, Anel de Timing, *hitstop*, partículas, áudio) usando `#151120`, `#ff5e3a`, `#e5c278` e `#84d2e4`; arte final ilustrada entra após aprovação no *Fun Test*. |
 
 ---
 
-## 2. Arquitetura em Unity (Separação Simulação vs. Apresentação)
+## 2. Arquitetura em Godot 4 (Separação Simulação vs. Apresentação)
 
-Para suportar **simulação determinística a `120 Hz`** (Etapa 1) e **Rollback Netcode P2P** (Etapa 5) sem depender do *PhysX* (não-determinístico) do Unity, o projeto divide-se estritamente em **2 camadas**:
+Para suportar **simulação determinística a `120 Hz`** (Etapa 1) e **Rollback Netcode P2P** (Etapa 5) sem depender do motor de física nativo (não-determinístico, *Godot Physics / Jolt*) da Godot, o projeto divide-se estritamente em **2 camadas**:
 
 ```mermaid
 flowchart LR
-    subgraph CORE["Camada 1: GingaCore (C# Puro — Sem UnityEngine)"]
+    subgraph CORE["Camada 1: Ginga.Core (C# Puro — Sem Godot)"]
         SIM["Simulação 120 Hz (RK4 / Fixed-Point)"]
         RULES["Regras 3 Toques, Placar & Barra de Ginga"]
         AI["FSM Parceiro IA & Fair Perception (20 Hz)"]
@@ -31,11 +31,11 @@ flowchart LR
         SIM <--> STATE
     end
 
-    subgraph UNITY["Camada 2: Unity Presentation (MonoBehaviours / URP)"]
-        INPUT["Unity Input System (Gamepad + Teclado)"]
+    subgraph GODOT["Camada 2: Godot 4 Presentation (Nodes / C#)"]
+        INPUT["Godot InputMap (Gamepad + Teclado)"]
         VIEW["Câmera 2.5D, Sprites, Sombra & Anel de Timing"]
         VFX["Hitstop, Screen Shake, Partículas & FMOD/Audio"]
-        NET["Steamworks Relay + Rollback Runner"]
+        NET["GodotSteam Relay + Rollback Runner"]
     end
 
     INPUT --> NET
@@ -44,38 +44,40 @@ flowchart LR
     STATE --> VFX
 ```
 
-### Pilares da Arquitetura Unity
-* **Assembly Definition Isolada (`Ginga.Core.asmdef`):** Zero referência a `UnityEngine`. Toda física da bola, colisões (quadra/rede/fita/crateras), janelas de timing (`±65 / ±165 / ±280 ms`) e FSM da IA rodam em C# puro, permitindo **testes unitários determinísticos (`NUnit`)** em milissegundos no CI sem abrir o Editor!
+### Pilares da Arquitetura Godot 4 (.NET / C#)
+* **Biblioteca .NET Isolada (`Ginga.Core.csproj`):** Zero referência à engine Godot (`GodotSharp`). Toda física da bola, colisões (quadra/rede/fita/crateras), janelas de timing (`±65 / ±165 / ±280 ms`) e FSM da IA rodam em C# puro (`netstandard2.1` / `.NET`), permitindo **testes unitários determinísticos via `dotnet run`** em milissegundos no CI sem abrir o Editor!
 * **Snapshot & Rollback:** Todo o estado da partida vive em um `struct WorldState` serializável (`< 4 KB`), permitindo salvar os últimos `16` frames em *ring buffer* e re-simular instantaneamente no Online (Etapa 5).
-* **Pipeline Data-Driven (JSON + ScriptableObjects):**
-  * Os schemas JSON definidos nas Etapas `01` a `06` residem em `Assets/Data/Configs/*.json` (versionados em Git para diffs legíveis de balanceamento) e são carregados na inicialização (com gerador opcional de `ScriptableObjects` para edição visual no Inspector).
-* **Stack de Pacotes Recomendada (Unity LTS + URP):**
-  * **Input:** `Unity Input System` (suporte nativo a múltiplos gamepads, teclado dividido e remapeamento).
-  * **Steam & Rede:** `Facepunch.Steamworks` ou `Steamworks.NET` (Steam Networking Sockets Relay, Lobbies, Convites, Remote Play Together, Steam Cloud).
-  * **Áudio Dinâmico:** `FMOD Studio` (ideal para as 4 camadas sincronizadas de percussão/samba-rock da Etapa 6) ou `Unity AudioMixer` no Vertical Slice inicial.
-  * **Localização:** `Unity Localization Package` (`pt-BR` e `en-US`).
+* **Pipeline Data-Driven (JSON + Godot Resources opcionais):**
+  * Os schemas JSON definidos nas Etapas `01` a `06` residem em `godot/data/configs/*.json` (versionados em Git para diffs legíveis de balanceamento) e são carregados diretamente na inicialização (com suporte opcional a `Resource` customizados para edição visual no Inspector da Godot).
+* **Stack de Pacotes Recomendada (Godot 4.3+ .NET / C#):**
+  * **Input:** `Godot InputMap` / `Input` nativo (suporte nativo a múltiplos gamepads por `device_id`, teclado dividido e remapeamento em runtime).
+  * **Steam & Rede:** **`GodotSteam`** (Steam Networking Sockets Relay, Lobbies, Convites, Remote Play Together, Steam Cloud).
+  * **Áudio Dinâmico:** `FMOD Studio` (ideal para as 4 camadas sincronizadas de percussão/samba-rock da Etapa 6) ou `AudioStreamInteractive` / `AudioBusLayout` nativos da Godot 4 no Vertical Slice inicial.
+  * **Localização:** Sistema nativo `TranslationServer` com arquivos CSV/PO da Godot (`pt_BR` e `en_US`).
 
 ---
 
-## 3. Estrutura de Pastas Proposta (Repositório Unity)
+## 3. Estrutura de Pastas Proposta (Repositório Godot 4 .NET)
 
 ```text
 futevolei/
+├── AGENTS.md                         # Regras arquiteturais do projeto (Godot 4 .NET / C#)
 ├── docs/
 │   ├── GDD.md                        # Índice mestre
 │   ├── STITCH_DESIGN.md              # Telas e Design System no Stitch
 │   └── specs/                        # Especificações 01 a 07
-└── unity/                            # (Criado ao iniciar o protótipo)
-    ├── Assets/
-    │   ├── Data/Configs/             # JSONs de física, personagens, itens, biomas, IA
-    │   ├── Scripts/
-    │   │   ├── Core/                 # Ginga.Core.asmdef (C# puro 120 Hz)
-    │   │   ├── Presentation/         # Câmera 2.5D, Anel de Timing, VFX, HUD
-    │   │   ├── Network/              # Steam Relay + Rollback Wrapper
-    │   │   └── UI/                   # Menus, 2 Cursores Co-op, Acessibilidade
-    │   ├── Art/Greybox/              # Materiais e sprites placeholder (Paleta Stitch)
-    │   └── Audio/                    # SFX de timing + loop base de percussão
-    └── Tests/CoreTests/              # Testes unitários NUnit (determinismo, RK4, regras)
+└── godot/                            # Projeto Godot 4.3+ (.NET / C#)
+    ├── project.godot                 # Manifesto do projeto Godot 4 (.NET)
+    ├── data/configs/                 # JSONs de física, personagens, itens, biomas, IA
+    ├── scripts/
+    │   ├── core/                     # Ginga.Core.csproj (C# puro 120 Hz, sem Godot)
+    │   ├── presentation/             # Câmera 2.5D, Anel de Timing, VFX, HUD (Nodes)
+    │   ├── network/                  # GodotSteam Relay + Rollback Wrapper
+    │   └── ui/                       # Menus, 2 Cursores Co-op, Acessibilidade (Control)
+    ├── scenes/                       # Cenas .tscn (Quadra, Jogadores, HUD, Menus)
+    ├── art/greybox/                  # Materiais e sprites placeholder (Paleta Stitch)
+    ├── audio/                        # SFX de timing + loop base de percussão
+    └── tests/CoreTests/              # Testes determinísticos .NET (RK4, timing, regras, IA)
 ```
 
 ---
