@@ -1,0 +1,80 @@
+{
+  "archetypes": [
+    {
+      "id": "malandro_orla",
+      "name": "Malandro da Orla",
+      "unlock_cost_stars": 0,
+      "modifiers": {
+        "move_speed_mult": 1.06,
+        "magnus_mult": 1.30,
+        "perfect_window_mult": 1.00,
+        "peixinho_cooldown_mult": 1.00,
+        "peixinho_reach_mult": 1.00
+      },
+      "special": {
+        "id": "letra_enganosa",
+        "cooldown_s": 10.0,
+        "post_net_delay_ms": 120,
+        "lateral_shift_m": 1.8
+      }
+    },
+    {
+      "id": "capoeirista",
+      "name": "Capoeirista",
+      "unlock_cost_stars": 0,
+      "modifiers": {
+        "move_speed_mult": 1.04,
+        "magnus_mult": 1.05,
+        "perfect_window_mult": 1.00,
+        "peixinho_cooldown_mult": 0.82,
+        "peixinho_reach_mult": 1.18
+      },
+      "special": {
+        "id": "meia_lua_aerea",
+        "cooldown_s": 11.0,
+        "max_intercept_z_m": 3.2,
+        "spike_speed_mult": 1.18
+      }
+    }
+  ],
+  "super_moves": [
+    {
+      "id": "shark_attack_meteoro",
+      "name": "Shark Attack Meteoro",
+      "ginga_cost": 100,
+      "speed_mult": 1.45,
+      "hitstop_ms": 180,
+      "crater_radius_m": 1.6,
+      "crater_duration_s": 6.0,
+      "crater_slow_mult": 0.60,
+      "heroic_defense_ginga_bonus": 25
+    }
+  ],
+  "vertical_slice_blessings": [
+    {
+      "id": "bl_rec_01",
+      "slot": "reception",
+      "name": "Peito de Aço",
+      "extra_ginga_on_perfect_reception": [6, 10, 15]
+    },
+    {
+      "id": "bl_set_01",
+      "slot": "set",
+      "name": "Levantamento de Letra",
+      "third_touch_speed_mult": [1.15, 1.22, 1.30]
+    },
+    {
+      "id": "bl_atk_01",
+      "slot": "attack",
+      "name": "Chapa Vulcânica",
+      "knockback_m": [1.0, 1.5, 2.0]
+    },
+    {
+      "id": "bl_div_01",
+      "slot": "dive",
+      "name": "Peixinho Foguete",
+      "reach_mult": [1.15, 1.25, 1.35],
+      "recovery_reduction_mult": [0.80, 0.65, 0.50]
+    }
+  ]
+}

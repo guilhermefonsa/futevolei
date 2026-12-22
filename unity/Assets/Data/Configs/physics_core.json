@@ -1,0 +1,67 @@
+{
+  "fixed_step_hz": 120,
+  "court": {
+    "length_x_m": 16.0,
+    "width_y_m": 9.0,
+    "net_x_m": 0.0,
+    "net_height_m": 2.20,
+    "net_tape_thickness_m": 0.08
+  },
+  "ball": {
+    "radius_m": 0.11,
+    "gravity_m_s2": 9.81,
+    "air_drag_coeff": 0.045,
+    "magnus_coeff": 0.18,
+    "net_tape_restitution": 0.42,
+    "sand_bounce_restitution": 0.58,
+    "max_speed_normal_m_s": 24.0,
+    "max_speed_super_m_s": 28.0
+  },
+  "timing_windows_ms": {
+    "perfect": 65,
+    "good": 165,
+    "poor": 280
+  },
+  "ginga_bar": {
+    "max": 100,
+    "perfect_gain": 14,
+    "good_gain": 7,
+    "poor_gain": 2,
+    "combo_3_perfect_bonus": 18,
+    "dive_good_gain": 8,
+    "hero_dive_bonus": 12,
+    "super_defense_bonus": 25
+  },
+  "rules": {
+    "points_to_win_set": 7,
+    "win_by_two": true,
+    "point_cap": 9,
+    "max_touches_per_side": 3,
+    "allow_first_touch_double_hit": true,
+    "first_touch_multi_limb_grace_ms": 200,
+    "forbid_same_player_consecutive_touch": true,
+    "same_player_touch_lock_ms": 350,
+    "net_tape_live": true,
+    "serve_net_rebound_is_fault": true
+  },
+  "controls_feel": {
+    "move_max_speed_m_s": 5.80,
+    "sand_accel_m_s2": 28.0,
+    "sand_decel_m_s2": 32.0,
+    "turn_accel_multiplier": 1.35,
+    "touch_reach_m": 1.35,
+    "peixinho_reach_m": 2.45,
+    "peixinho_speed_m_s": 10.5,
+    "peixinho_duration_ms": 260,
+    "peixinho_recovery_ms": 320,
+    "peixinho_cooldown_s": 1.40
+  },
+  "safety_caps": {
+    "move_speed_mult_min": 0.55,
+    "move_speed_mult_max": 1.45,
+    "perfect_window_mult_min": 0.75,
+    "perfect_window_mult_max": 1.65,
+    "peixinho_min_cooldown_s": 0.45,
+    "max_extra_sand_bounce_per_set": 1
+  }
+}

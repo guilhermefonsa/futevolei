@@ -1,0 +1,216 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using Ginga.Core;
+
+namespace Ginga.Core.Tests
+{
+    internal static class Program
+    {
+        private static int _passed;
+        private static int _failed;
+
+        private static void Main()
+        {
+            Run("1. Determinism & Rollback Snapshot (120 Hz, 240 ticks)", TestDeterminismAndRollback);
+            Run("2. Timing Ring Windows & Safety Cap (1.65x)", TestTimingWindowsAndCaps);
+            Run("3. Net Tape Live Collision (Arcade Híbrido)", TestNetTapeLive);
+            Run("4. Extra Sand Bounce (Protetor Solar FPS 1000)", TestExtraSandBounce);
+            Run("5. Set Scoring (7 pts, Win-by-2, Cap 9 Golden Point)", TestSetScoring);
+            Run("6. Shark Attack Meteoro + Crater + Heroic Defense (+25 Ginga)", TestSharkAttackAndHeroicDefense);
+            Run("7. Partner AI Arbitration & No Autonomous Super Spending", TestPartnerAI);
+            Run("8. JSON Config Files Parse Cleanly", TestJsonConfigs);
+
+            Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
+            Environment.Exit(_failed == 0 ? 0 : 1);
+        }
+
+        private static void Run(string name, Action test)
+        {
+            try
+            {
+                test();
+                _passed++;
+                Console.WriteLine($"[PASS] {name}");
+            }
+            catch (Exception ex)
+            {
+                _failed++;
+                Console.WriteLine($"[FAIL] {name}: {ex.Message}");
+            }
+        }
+
+        private static void Assert(bool condition, string message)
+        {
+            if (!condition) throw new Exception(message);
+        }
+
+        private static void TestDeterminismAndRollback()
+        {
+            var simA = new MatchSimulation();
+            var simB = new MatchSimulation();
+            simA.LaunchServe(TeamSide.Left, new Vec3(8.5f, 1.2f, 6.8f), new Vec3(0f, 0f, 2.0f));
+            simB.LaunchServe(TeamSide.Left, new Vec3(8.5f, 1.2f, 6.8f), new Vec3(0f, 0f, 2.0f));
+
+            var inputs = new InputFrame[4];
+            inputs[0].Move = new Vec2(0.8f, 0.4f);
+
+            WorldState snapshotAt60 = null;
+            for (int t = 0; t < 240; t++)
+            {
+                if (t == 60) snapshotAt60 = simA.State.Clone();
+                simA.Step(inputs);
+                simB.Step(inputs);
+            }
+
+            Assert(simA.State.Ball.Equals(simB.State.Ball), "Two identical runs diverged in ball state.");
+            Assert(simA.State.Players[0].Equals(simB.State.Players[0]), "Two identical runs diverged in player state.");
+
+            // Rollback simB to tick 60 and replay 180 ticks
+            simB.LoadSnapshot(snapshotAt60);
+            for (int t = 60; t < 240; t++)
+                simB.Step(inputs);
+
+            Assert(simA.State.Ball.Equals(simB.State.Ball), "Rollback replay diverged from original run.");
+        }
+
+        private static void TestTimingWindowsAndCaps()
+        {
+            var cfg = new CoreConfig();
+            Assert(TimingSystem.Evaluate(64f, cfg) == TimingGrade.Perfect, "64ms should be Perfect");
+            Assert(TimingSystem.Evaluate(-65f, cfg) == TimingGrade.Perfect, "-65ms should be Perfect");
+            Assert(TimingSystem.Evaluate(120f, cfg) == TimingGrade.Good, "120ms should be Good");
+            Assert(TimingSystem.Evaluate(250f, cfg) == TimingGrade.Poor, "250ms should be Poor");
+            Assert(TimingSystem.Evaluate(290f, cfg) == TimingGrade.Miss, "290ms should be Miss");
+
+            // Safety cap: 3.0x multiplier must clamp to 1.65x -> max 107.25ms
+            Assert(TimingSystem.Evaluate(105f, cfg, 3.0f) == TimingGrade.Perfect, "105ms under capped 1.65x should be Perfect");
+            Assert(TimingSystem.Evaluate(115f, cfg, 3.0f) == TimingGrade.Good, "115ms must NOT be Perfect even with 3.0x mult");
+        }
+
+        private static void TestNetTapeLive()
+        {
+            var cfg = new CoreConfig();
+            var ball = new BallState
+            {
+                Position = new Vec3(-0.04f, 0f, cfg.NetHeightZ),
+                Velocity = new Vec3(8.0f, 0f, 0.2f),
+                Phase = BallPhase.Live
+            };
+            var res = BallPhysics.StepRK4(ref ball, cfg, PhysicsModifiers.Default);
+            Assert(res.HitNetTape, "Ball crossing at net height should trigger HitNetTape");
+            Assert(res.CrossedNet, "Net tape deflection should stay live and cross net");
+            Assert(ball.Phase == BallPhase.Live, "Ball phase must remain Live after tape contact");
+            Assert(ball.RallyCrossings == 1, "RallyCrossings should increment on tape crossing");
+        }
+
+        private static void TestExtraSandBounce()
+        {
+            var cfg = new CoreConfig();
+            var ball = new BallState
+            {
+                Position = new Vec3(-3.0f, 0f, cfg.BallRadius + 0.02f),
+                Velocity = new Vec3(-2.0f, 0f, -6.0f),
+                Phase = BallPhase.Live,
+                RemainingExtraBouncesLeft = 1
+            };
+
+            var res1 = BallPhysics.StepRK4(ref ball, cfg, PhysicsModifiers.Default);
+            Assert(res1.UsedExtraSandBounce, "First ground hit should consume Protetor Solar extra bounce");
+            Assert(!res1.HitGround && ball.Phase == BallPhase.Live, "Ball should remain Live after extra bounce");
+            Assert(ball.Velocity.Z >= 5.5f, "Ball should bounce upward into savable arc");
+
+            // Force second ground hit
+            ball.Position.Z = cfg.BallRadius + 0.01f;
+            ball.Velocity.Z = -5.0f;
+            var res2 = BallPhysics.StepRK4(ref ball, cfg, PhysicsModifiers.Default);
+            Assert(res2.HitGround && ball.Phase == BallPhase.Dead, "Second ground hit must end the point");
+        }
+
+        private static void TestSetScoring()
+        {
+            var sim = new MatchSimulation();
+            for (int i = 0; i < 6; i++) sim.AwardPoint(TeamSide.Left);
+            for (int i = 0; i < 6; i++) sim.AwardPoint(TeamSide.Right);
+            Assert(!sim.State.SetFinished, "6x6 must continue");
+
+            sim.AwardPoint(TeamSide.Left); // 7x6
+            Assert(!sim.State.SetFinished, "7x6 must continue (win-by-two)");
+
+            sim.AwardPoint(TeamSide.Right); // 7x7
+            sim.AwardPoint(TeamSide.Left);  // 8x7
+            sim.AwardPoint(TeamSide.Right); // 8x8
+            Assert(!sim.State.SetFinished, "8x8 must continue to Golden Point");
+
+            sim.AwardPoint(TeamSide.Right); // 8x9 -> Cap 9 reached!
+            Assert(sim.State.SetFinished && sim.State.SetWinner == TeamSide.Right, "9x8 must finish set (Point Cap 9)");
+        }
+
+        private static void TestSharkAttackAndHeroicDefense()
+        {
+            var sim = new MatchSimulation();
+            sim.State.GingaLeft = 100;
+            sim.State.Ball.Phase = BallPhase.Live;
+            sim.State.Ball.Position = new Vec3(-4.4f, -1.5f, 1.15f);
+            sim.State.Ball.Velocity = new Vec3(-1.0f, 0f, -1.0f);
+            sim.State.Ball.LastTouchTeam = TeamSide.Right;
+            sim.State.Ball.LastTouchPlayerId = 2;
+
+            var inputs = new InputFrame[4];
+            inputs[0].SuperPressed = true;
+            sim.Step(inputs);
+
+            Assert(sim.State.GingaLeft == 0, "Shark Attack Meteoro must consume 100 Ginga");
+            Assert(sim.State.Ball.IsSuperSharkAttack && sim.State.Ball.Phase == BallPhase.SpecialSuper, "Ball must enter SpecialSuper");
+            Assert(sim.State.HitstopTimerS > 0.15f, "Shark Attack must trigger 180ms hitstop");
+
+            // Clear hitstop and place ball right at Right defender (Player 2) at sweet spot height
+            sim.State.HitstopTimerS = 0f;
+            sim.State.Ball.Position = new Vec3(4.5f, -1.5f, 1.15f);
+            inputs = new InputFrame[4];
+            inputs[2].TouchPressed = true;
+            sim.Step(inputs);
+
+            Assert(sim.State.Craters[0].IsActive, "Crater must open on impact spot even when defended");
+            Assert(sim.State.GingaRight >= 39, $"Heroic Defense should award +25 bonus + 14 Perfect (got {sim.State.GingaRight})");
+        }
+
+        private static void TestPartnerAI()
+        {
+            var sim = new MatchSimulation();
+            sim.State.GingaLeft = 100;
+            sim.State.Ball.Phase = BallPhase.Live;
+            sim.State.Ball.Position = new Vec3(-3.5f, 1.5f, 1.2f);
+            sim.State.Ball.Velocity = new Vec3(-1f, 0f, -1f);
+            sim.State.Ball.LastTouchPlayerId = 2;
+
+            // Without "Solta!" ping, AI must NEVER spend Barra de Ginga
+            var aiInputNoPing = PartnerAI.ComputePartnerInput(sim.State, 1, 0, sim.Config);
+            Assert(!aiInputNoPing.SuperPressed, "AI Partner must NEVER spend Barra de Ginga autonomously");
+
+            // With "Solta!" ping active and Ginga == 100, AI fires Super!
+            sim.State.PingSoltaTimerS = 2.0f;
+            var aiInputWithPing = PartnerAI.ComputePartnerInput(sim.State, 1, 0, sim.Config);
+            Assert(aiInputWithPing.SuperPressed, "AI Partner should trigger Super when 'Solta!' ping is active and Ginga == 100");
+
+            // Player intent arbitration: human running directly toward ball wins priority
+            sim.State.Players[0].Position = new Vec2(-4.2f, 0f);
+            sim.State.Players[0].Velocity = new Vec2(4.0f, 0f);
+            sim.State.Players[1].Position = new Vec2(-3.2f, 2.0f);
+            bool aiIntercepts = PartnerAI.ShouldAIIntercept(sim.State, sim.State.Players[1], sim.State.Players[0], new Vec2(-3.0f, 0f), sim.Config);
+            Assert(!aiIntercepts, "Human moving intentionally toward ball must keep priority over AI Partner");
+        }
+
+        private static void TestJsonConfigs()
+        {
+            string baseDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Assets/Data/Configs"));
+            foreach (string file in new[] { "physics_core.json", "archetypes_builds.json" })
+            {
+                string fullPath = Path.Combine(baseDir, file);
+                Assert(File.Exists(fullPath), $"Missing config file: {fullPath}");
+                using var doc = JsonDocument.Parse(File.ReadAllText(fullPath));
+                Assert(doc.RootElement.ValueKind == JsonValueKind.Object, $"{file} root must be JSON object");
+            }
+        }
+    }
+}

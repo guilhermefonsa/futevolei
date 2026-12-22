@@ -1,0 +1,26 @@
+# Unity generated folders
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/[Ll]ogs/
+unity/[Uu]ser[Ss]ettings/
+unity/MemoryCaptures/
+unity/Recordings/
+
+# .NET / C# build outputs
+**/bin/
+**/obj/
+*.csproj.user
+*.sln.docstates
+.vs/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Temporary agent artifacts
+.agents/
+PROJECT.md
