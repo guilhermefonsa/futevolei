@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/presentation/MatchRunner.cs" id="1_runner"]
 [ext_resource type="PackedScene" path="res://scenes/Court25D.tscn" id="2_court"]
@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://scenes/PlayerActor.tscn" id="4_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/MatchHUD.tscn" id="5_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/BlessingModal.tscn" id="6_blessing"]
+[ext_resource type="Script" path="res://scripts/presentation/MatchVfxController.cs" id="7_vfx"]
+[ext_resource type="Script" path="res://scripts/presentation/ProceduralSfxPlayer.cs" id="8_sfx"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_orla"]
 sky_top_color = Color(0.24, 0.58, 0.78, 1)
@@ -54,6 +56,12 @@ PlayerIndex = 2
 
 [node name="PlayerActor_3" parent="." instance=ExtResource("4_player")]
 PlayerIndex = 3
+
+[node name="MatchVfx" type="Node3D" parent="."]
+script = ExtResource("7_vfx")
+
+[node name="ProceduralSfx" type="Node" parent="."]
+script = ExtResource("8_sfx")
 
 [node name="MatchRunner" type="Node3D" parent="."]
 script = ExtResource("1_runner")

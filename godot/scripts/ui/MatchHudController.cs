@@ -183,7 +183,7 @@ namespace Ginga.Godot.UI
             AddChild(helpPanel);
 
             var helpLabel = CreateLabel(
-                "P1: WASD Mover • J/Espaço Toque • K Chapa • L/Shift Peixinho • I Super\nPings IA: Q \"Sobe!\" • E \"Solta!\"   |   P2 Local (F2): Setas + Numpad 0-3",
+                "P1: WASD Mover • J/Espaço Toque • K Chapa • L/Shift Peixinho • U Especial • I Super\nPings IA: Q \"Sobe!\" • E \"Solta!\"   |   P2 Local (F2): Setas + Numpad 0-4",
                 12,
                 StitchPalette.SandLight);
             helpLabel.SetAnchorsPreset(LayoutPreset.FullRect);

@@ -14,6 +14,8 @@ namespace Ginga.Godot.Presentation
         [Export] public NodePath CameraPath { get; set; } = "../Camera3D";
         [Export] public NodePath CourtPath { get; set; } = "../Court25D";
         [Export] public NodePath BallViewPath { get; set; } = "../BallActor";
+        [Export] public NodePath VfxPath { get; set; } = "../MatchVfx";
+        [Export] public NodePath SfxPath { get; set; } = "../ProceduralSfx";
         [Export] public NodePath HudPath { get; set; } = "../UILayer/MatchHUD";
         [Export] public NodePath BlessingModalPath { get; set; } = "../UILayer/BlessingModal";
 
@@ -25,6 +27,8 @@ namespace Ginga.Godot.Presentation
         private Vector3 _cameraBasePos;
         private CourtView _courtView;
         private BallAndTimingView _ballView;
+        private MatchVfxController _vfx;
+        private ProceduralSfxPlayer _sfx;
         private MatchHudController _hud;
         private BlessingModalController _blessingModal;
 
@@ -37,7 +41,8 @@ namespace Ginga.Godot.Presentation
 
         public override void _Ready()
         {
-            _sim = new MatchSimulation();
+            CoreConfig cfg = LoadCoreConfig();
+            _sim = new MatchSimulation(cfg);
 
             _camera = GetNodeOrNull<Camera3D>(CameraPath);
             if (_camera != null)
@@ -45,6 +50,8 @@ namespace Ginga.Godot.Presentation
 
             _courtView = GetNodeOrNull<CourtView>(CourtPath);
             _ballView = GetNodeOrNull<BallAndTimingView>(BallViewPath);
+            _vfx = GetNodeOrNull<MatchVfxController>(VfxPath);
+            _sfx = GetNodeOrNull<ProceduralSfxPlayer>(SfxPath);
             _hud = GetNodeOrNull<MatchHudController>(HudPath);
             _blessingModal = GetNodeOrNull<BlessingModalController>(BlessingModalPath);
 
@@ -57,6 +64,17 @@ namespace Ginga.Godot.Presentation
                 _playerViews[i] = parent.GetNodeOrNull<PlayerView>($"PlayerActor_{i}");
 
             SyncViews(0f, default);
+        }
+
+        private static CoreConfig LoadCoreConfig()
+        {
+            const string path = "res://data/configs/physics_core.json";
+            if (FileAccess.FileExists(path))
+            {
+                string json = FileAccess.GetFileAsString(path);
+                return CoreConfigLoader.LoadFromJson(json);
+            }
+            return new CoreConfig();
         }
 
         public override void _PhysicsProcess(double delta)
@@ -113,6 +131,7 @@ namespace Ginga.Godot.Presentation
                 if (_inputs[0].TouchPressed || _inputs[0].AttackPressed)
                 {
                     _sim.LaunchDefaultServe(TeamSide.Left, _inputs[0].Move.Y);
+                    _sfx?.PlayWhistle();
                     _hud?.ShowBanner("SAQUE!", StitchPalette.SandGold, 0.7f);
                 }
             }
@@ -123,36 +142,66 @@ namespace Ginga.Godot.Presentation
                 {
                     _enemyServeDelay = 0f;
                     _sim.LaunchDefaultServe(TeamSide.Right, 0.25f);
+                    _sfx?.PlayWhistle();
                 }
             }
         }
 
         private void HandleJuiceAndEvents(MatchStepEvents ev)
         {
+            Vector3 ballWorld = CoordConverter.ToGodot(_sim.State.Ball.Position);
+
+            if (ev.DiveStarted && ev.DivePlayerId >= 0 && ev.DivePlayerId < 4)
+            {
+                Vector3 divePos = CoordConverter.ToGodotGround(_sim.State.Players[ev.DivePlayerId].Position, 0.1f);
+                _vfx?.EmitSandDive(divePos);
+            }
+
             if (ev.SharkAttackLaunched)
             {
                 TriggerShake(0.28f, 0.32f);
+                _vfx?.EmitSuperExplosion(ballWorld);
+                _sfx?.PlayMeteorImpact();
                 _hud?.ShowBanner("SHARK ATTACK METEORO!", StitchPalette.CoralPrimary, 1.35f);
             }
             else if (ev.HeroicDefense)
             {
                 TriggerShake(0.22f, 0.24f);
+                _vfx?.EmitPerfectTouch(ballWorld);
+                _sfx?.PlayTouch(TimingGrade.Perfect);
                 _hud?.ShowBanner("DEFESA HEROICA! +25 GINGA", StitchPalette.TimingPerfect, 1.35f);
             }
-            else if (ev.TouchOccurred && ev.TouchTeam == TeamSide.Left)
+            else if (ev.SpecialTriggered)
             {
-                switch (ev.TouchGrade)
+                TriggerShake(0.14f, 0.15f);
+                _vfx?.EmitPerfectTouch(ballWorld);
+                _sfx?.PlayTouch(TimingGrade.Perfect);
+                string skillName = ev.SpecialArchetype == ArchetypeId.MalandroOrla
+                    ? "LETRA ENGANOSA!"
+                    : "MEIA-LUA AÉREA!";
+                _hud?.ShowBanner(skillName, StitchPalette.OceanTurquoise, 1.0f);
+            }
+            else if (ev.TouchOccurred)
+            {
+                _sfx?.PlayTouch(ev.TouchGrade);
+                if (ev.TouchGrade == TimingGrade.Perfect)
+                    _vfx?.EmitPerfectTouch(ballWorld);
+
+                if (ev.TouchTeam == TeamSide.Left)
                 {
-                    case TimingGrade.Perfect:
-                        TriggerShake(0.08f, 0.09f);
-                        _hud?.ShowBanner("PERFEITO!", StitchPalette.TimingPerfect, 0.75f);
-                        break;
-                    case TimingGrade.Good:
-                        _hud?.ShowBanner("BOM!", StitchPalette.TimingGood, 0.55f);
-                        break;
-                    case TimingGrade.Poor:
-                        _hud?.ShowBanner("NO LIMITE!", StitchPalette.TimingPoor, 0.55f);
-                        break;
+                    switch (ev.TouchGrade)
+                    {
+                        case TimingGrade.Perfect:
+                            TriggerShake(0.08f, 0.09f);
+                            _hud?.ShowBanner("PERFEITO!", StitchPalette.TimingPerfect, 0.75f);
+                            break;
+                        case TimingGrade.Good:
+                            _hud?.ShowBanner("BOM!", StitchPalette.TimingGood, 0.55f);
+                            break;
+                        case TimingGrade.Poor:
+                            _hud?.ShowBanner("NO LIMITE!", StitchPalette.TimingPoor, 0.55f);
+                            break;
+                    }
                 }
             }
 
@@ -162,6 +211,7 @@ namespace Ginga.Godot.Presentation
             if (ev.PointScored)
             {
                 TriggerShake(0.18f, 0.16f);
+                _sfx?.PlayWhistle();
                 string msg = ev.PointWinner == TeamSide.Left ? "PONTO DA ORLA!" : "PONTO DOS RIVAIS!";
                 Color col = ev.PointWinner == TeamSide.Left ? StitchPalette.TimingPerfect : StitchPalette.CoralPrimary;
                 _hud?.ShowBanner(msg, col, 1.1f);
@@ -222,6 +272,7 @@ namespace Ginga.Godot.Presentation
                 TouchPressed = Input.IsActionJustPressed(prefix + "touch"),
                 AttackPressed = Input.IsActionJustPressed(prefix + "attack"),
                 DivePressed = Input.IsActionJustPressed(prefix + "dive"),
+                SpecialPressed = Input.IsActionJustPressed(prefix + "special"),
                 SuperPressed = Input.IsActionJustPressed(prefix + "super"),
                 PingSobe = readPings && Input.IsActionJustPressed("p1_ping_sobe"),
                 PingSolta = readPings && Input.IsActionJustPressed("p1_ping_solta")

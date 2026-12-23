@@ -10,6 +10,10 @@ namespace Ginga.Core
         public TeamSide TouchTeam;
         public bool HeroicDefense;
         public bool SharkAttackLaunched;
+        public bool SpecialTriggered;
+        public ArchetypeId SpecialArchetype;
+        public bool DiveStarted;
+        public int DivePlayerId;
         public bool NetTapeHit;
         public bool PointScored;
         public TeamSide PointWinner;
@@ -140,11 +144,12 @@ namespace Ginga.Core
                 return;
             }
 
-            // Process player ball touches
+            // Process player ball touches (direct press or buffered within 120ms Input Buffer)
             for (int i = 0; i < 4; i++)
             {
                 var inp = inputs[i];
-                if (inp.TouchPressed || inp.AttackPressed || inp.SuperPressed || inp.DivePressed)
+                if (inp.TouchPressed || inp.AttackPressed || inp.SuperPressed || inp.DivePressed || inp.SpecialPressed
+                    || State.Players[i].HasBufferedAction)
                 {
                     TryProcessTouch(ref State.Players[i], inp);
                 }
@@ -155,6 +160,19 @@ namespace Ginga.Core
         {
             p.DiveCooldownS = Math.Max(0f, p.DiveCooldownS - dt);
             p.SpecialCooldownS = Math.Max(0f, p.SpecialCooldownS - dt);
+
+            // Decay and refresh Input Buffers (120 ms)
+            p.BufferedTouchTimerS = inp.TouchPressed ? Config.InputBufferS : Math.Max(0f, p.BufferedTouchTimerS - dt);
+            p.BufferedAttackTimerS = inp.AttackPressed ? Config.InputBufferS : Math.Max(0f, p.BufferedAttackTimerS - dt);
+            p.BufferedSuperTimerS = inp.SuperPressed ? Config.InputBufferS : Math.Max(0f, p.BufferedSuperTimerS - dt);
+            p.BufferedSpecialTimerS = inp.SpecialPressed ? Config.InputBufferS : Math.Max(0f, p.BufferedSpecialTimerS - dt);
+
+            // Update Coyote Reach timer (90 ms grace after leaving ball reach)
+            float curReach = p.IsDiving ? Config.PeixinhoReach : Config.TouchReach;
+            if (Vec2.Distance(p.Position, State.Ball.Position.XY) <= curReach && State.Ball.Position.Z <= 2.6f)
+                p.CoyoteReachTimerS = Config.CoyoteTimeS;
+            else
+                p.CoyoteReachTimerS = Math.Max(0f, p.CoyoteReachTimerS - dt);
 
             if (p.DiveTimerS > 0f)
             {
@@ -180,6 +198,11 @@ namespace Ginga.Core
                     p.DiveTimerS = Config.PeixinhoDurationS;
                     float cd = Config.PeixinhoCooldownS * (p.Archetype == ArchetypeId.Capoeirista ? 0.82f : 1.0f);
                     p.DiveCooldownS = Math.Max(Config.PeixinhoMinCooldownS, cd);
+
+                    var evDive = LastEvents;
+                    evDive.DiveStarted = true;
+                    evDive.DivePlayerId = p.PlayerId;
+                    LastEvents = evDive;
                 }
                 else
                 {
@@ -221,12 +244,21 @@ namespace Ginga.Core
             if (!ballOnMySide)
                 return;
 
+            bool wantSuper = inp.SuperPressed || p.BufferedSuperTimerS > 0f;
+            bool wantSpecial = (inp.SpecialPressed || p.BufferedSpecialTimerS > 0f) && p.SpecialCooldownS <= 0f;
+            bool wantAttack = inp.AttackPressed || p.BufferedAttackTimerS > 0f;
+
             float reach = p.IsDiving ? Config.PeixinhoReach : Config.TouchReach;
             if (p.Archetype == ArchetypeId.Capoeirista && p.IsDiving) reach *= 1.18f;
             if (p.EquippedBlessing == BlessingId.PeixinhoFoguete && p.IsDiving) reach *= 1.15f;
 
+            // Capoeirista Meia-Lua Aérea reaches higher balls (up to 3.15m)
+            float maxHeightZ = (wantSpecial && p.Archetype == ArchetypeId.Capoeirista) ? 3.15f : 2.6f;
+
             float distXY = Vec2.Distance(p.Position, State.Ball.Position.XY);
-            if (distXY > reach || State.Ball.Position.Z > 2.6f)
+            bool inReach = (distXY <= reach && State.Ball.Position.Z <= maxHeightZ)
+                        || (p.CoyoteReachTimerS > 0f && distXY <= reach + 0.35f && State.Ball.Position.Z <= maxHeightZ + 0.25f);
+            if (!inReach)
                 return;
 
             // Same-player consecutive touch lock (350 ms)
@@ -236,10 +268,18 @@ namespace Ginga.Core
                 return;
 
             // Evaluate timing based on height closeness to ideal sweet spot (Z = 1.15m)
-            float estDeltaMs = Math.Abs(State.Ball.Position.Z - 1.15f) * 140f;
+            float sweetSpotZ = (wantSpecial && p.Archetype == ArchetypeId.Capoeirista) ? 1.85f : 1.15f;
+            float estDeltaMs = Math.Abs(State.Ball.Position.Z - sweetSpotZ) * 140f;
             TimingGrade grade = TimingSystem.Evaluate(estDeltaMs, Config, Modifiers.PerfectWindowMult);
             if (grade == TimingGrade.Miss)
                 return;
+
+            // Consume input buffers on successful touch
+            p.BufferedTouchTimerS = 0f;
+            p.BufferedAttackTimerS = 0f;
+            p.BufferedSuperTimerS = 0f;
+            p.BufferedSpecialTimerS = 0f;
+            p.CoyoteReachTimerS = 0f;
 
             State.Ball.TouchesOnCurrentSide++;
             if (State.Ball.TouchesOnCurrentSide > Config.MaxTouchesPerSide)
@@ -274,7 +314,8 @@ namespace Ginga.Core
 
             // Check Shark Attack Meteoro activation (100 Barra de Ginga)
             int teamGinga = p.Team == TeamSide.Left ? State.GingaLeft : State.GingaRight;
-            bool triggerSuper = inp.SuperPressed && teamGinga >= Config.GingaMax;
+            bool triggerSuper = wantSuper && teamGinga >= Config.GingaMax;
+            bool triggerSpecial = !triggerSuper && wantSpecial;
             float dirX = p.Team == TeamSide.Left ? 1f : -1f;
 
             if (triggerSuper)
@@ -287,7 +328,27 @@ namespace Ginga.Core
                 State.Ball.Velocity = new Vec3(dirX * speed, inp.Move.Y * 3.5f, 4.8f);
                 State.Ball.Spin = new Vec3(0f, dirX * 4f, 0f);
             }
-            else if (inp.AttackPressed || State.Ball.TouchesOnCurrentSide == 3)
+            else if (triggerSpecial)
+            {
+                p.SpecialCooldownS = Config.SpecialCooldownS;
+                State.HitstopTimerS = 0.060f;
+                State.Ball.IsMagnetizedSet = false;
+
+                if (p.Archetype == ArchetypeId.MalandroOrla)
+                {
+                    // Letra Enganosa: forte efeito Magnus lateral enganando o bloqueio/defesa
+                    float curveSign = Math.Abs(inp.Move.Y) > 0.1f ? Math.Sign(inp.Move.Y) : 1f;
+                    State.Ball.Velocity = new Vec3(dirX * 10.8f, -curveSign * 2.6f, 6.6f);
+                    State.Ball.Spin = new Vec3(0f, 0f, curveSign * 5.8f);
+                }
+                else
+                {
+                    // Meia-Lua Aérea (Capoeirista): corte aéreo veloz e rasante
+                    State.Ball.Velocity = new Vec3(dirX * 13.2f, inp.Move.Y * 3.4f, 4.6f);
+                    State.Ball.Spin = new Vec3(0f, dirX * 2.5f, 0f);
+                }
+            }
+            else if (wantAttack || State.Ball.TouchesOnCurrentSide == 3)
             {
                 float speedMult = grade == TimingGrade.Perfect ? 1.15f : 1.0f;
                 if (State.Ball.IsMagnetizedSet) speedMult *= 1.15f; // Levantamento de Letra bonus
@@ -317,6 +378,8 @@ namespace Ginga.Core
             ev.TouchTeam = p.Team;
             ev.HeroicDefense = heroicDefense;
             ev.SharkAttackLaunched = triggerSuper;
+            ev.SpecialTriggered = triggerSpecial;
+            ev.SpecialArchetype = p.Archetype;
             LastEvents = ev;
         }
 

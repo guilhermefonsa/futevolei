@@ -54,6 +54,9 @@ namespace Ginga.Core
         public float PeixinhoDurationS = 0.260f;
         public float PeixinhoRecoveryS = 0.320f;
         public float PeixinhoCooldownS = 1.40f;
+        public float InputBufferS = 0.120f;
+        public float CoyoteTimeS = 0.090f;
+        public float SpecialCooldownS = 6.0f;
 
         // Safety Caps (Etapa 2)
         public float MoveSpeedMultMin = 0.55f;

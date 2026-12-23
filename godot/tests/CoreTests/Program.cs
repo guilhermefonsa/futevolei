@@ -22,6 +22,9 @@ namespace Ginga.Core.Tests
             Run("8. JSON Config Files Parse Cleanly", TestJsonConfigs);
             Run("9. Deterministic Landing Prediction (Timing Ring)", TestLandingPrediction);
             Run("10. Enemy AI, Blessing Persistence & Step Events", TestEnemyAIAndBlessingLoop);
+            Run("11. CoreConfigLoader Parses physics_core.json", TestCoreConfigLoader);
+            Run("12. Input Buffer (120ms) & Coyote Reach (90ms)", TestInputBufferAndCoyote);
+            Run("13. Archetype Specials (Letra Enganosa & Meia-Lua Aérea)", TestArchetypeSpecials);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             Environment.Exit(_failed == 0 ? 0 : 1);
@@ -260,6 +263,78 @@ namespace Ginga.Core.Tests
             Assert(!sim.State.Players[1].IsAI, "P2 should be human when p2IsHuman=true");
             Assert(sim.State.ScoreLeft == 0 && sim.State.ScoreRight == 0, "Scores must reset on StartNextSet");
         }
+
+        private static void TestCoreConfigLoader()
+        {
+            string path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../data/configs/physics_core.json"));
+            CoreConfig loaded = CoreConfigLoader.LoadFromJson(File.ReadAllText(path));
+            Assert(loaded.FixedStepHz == 120, "FixedStepHz must load as 120");
+            Assert(Math.Abs(loaded.CourtHalfLengthX - 8.0f) < 1e-4f, "CourtHalfLengthX must load as 8.0m");
+            Assert(Math.Abs(loaded.NetHeightZ - 2.20f) < 1e-4f, "NetHeightZ must load as 2.20m");
+            Assert(Math.Abs(loaded.PerfectWindowMs - 65f) < 1e-4f, "PerfectWindowMs must load as 65ms");
+            Assert(loaded.PointsToWinSet == 7 && loaded.PointCap == 9, "Scoring rules must match physics_core.json");
+        }
+
+        private static void TestInputBufferAndCoyote()
+        {
+            var sim = new MatchSimulation();
+            sim.State.Ball.Phase = BallPhase.Live;
+            sim.State.Ball.Position = new Vec3(-4.5f, -1.5f, 3.0f); // Slightly too high on press frame
+            sim.State.Ball.Velocity = new Vec3(0f, 0f, -12.0f);     // Falling fast into sweet spot
+
+            var inputs = new InputFrame[4];
+            inputs[0].TouchPressed = true;
+            sim.Step(inputs);
+            Assert(!sim.LastEvents.TouchOccurred, "Ball at Z=3.0m should not be hit immediately");
+            Assert(sim.State.Players[0].BufferedTouchTimerS > 0.05f, "Input buffer should stay armed after early press");
+
+            // Release button and step forward 10 ticks (~83ms, within 120ms buffer)
+            inputs = new InputFrame[4];
+            bool hitViaBuffer = false;
+            for (int t = 0; t < 15; t++)
+            {
+                sim.Step(inputs);
+                if (sim.LastEvents.TouchOccurred)
+                {
+                    hitViaBuffer = true;
+                    break;
+                }
+            }
+            Assert(hitViaBuffer, "Buffered touch must execute automatically when ball enters reach within 120ms");
+        }
+
+        private static void TestArchetypeSpecials()
+        {
+            // 1. Malandro da Orla — Letra Enganosa (high lateral Magnus spin)
+            var sim = new MatchSimulation();
+            sim.State.Ball.Phase = BallPhase.Live;
+            sim.State.Ball.Position = new Vec3(-4.5f, -1.5f, 1.15f);
+            sim.State.Ball.Velocity = new Vec3(-1f, 0f, -1f);
+            var inputs = new InputFrame[4];
+            inputs[0].SpecialPressed = true;
+            inputs[0].Move = new Vec2(0f, 1f);
+            sim.Step(inputs);
+
+            Assert(sim.LastEvents.SpecialTriggered && sim.LastEvents.SpecialArchetype == ArchetypeId.MalandroOrla,
+                "Malandro Special (Letra Enganosa) must trigger");
+            Assert(Math.Abs(sim.State.Ball.Spin.Z) >= 5.0f, "Letra Enganosa must impart strong lateral Magnus spin");
+            Assert(sim.State.Players[0].SpecialCooldownS > 5.0f, "Special must enter cooldown");
+
+            // 2. Capoeirista — Meia-Lua Aérea (hits high ball at Z = 2.9m)
+            var sim2 = new MatchSimulation();
+            sim2.State.Players[1].IsAI = false;
+            sim2.State.Ball.Phase = BallPhase.Live;
+            sim2.State.Ball.Position = new Vec3(-3.5f, 1.5f, 2.85f);
+            sim2.State.Ball.Velocity = new Vec3(-1f, 0f, -1f);
+            var inputs2 = new InputFrame[4];
+            inputs2[1].SpecialPressed = true;
+            sim2.Step(inputs2);
+
+            Assert(sim2.LastEvents.SpecialTriggered && sim2.LastEvents.SpecialArchetype == ArchetypeId.Capoeirista,
+                "Capoeirista Special (Meia-Lua Aérea) must reach high ball at Z=2.85m");
+            Assert(sim2.State.Ball.Velocity.X >= 12.5f, "Meia-Lua Aérea must launch fast downward spike");
+        }
     }
 }
+
 

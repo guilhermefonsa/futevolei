@@ -96,10 +96,17 @@ namespace Ginga.Core
         public float DiveRecoveryTimerS;
         public float DiveCooldownS;
         public float SpecialCooldownS;
+        public float BufferedTouchTimerS;
+        public float BufferedAttackTimerS;
+        public float BufferedSuperTimerS;
+        public float BufferedSpecialTimerS;
+        public float CoyoteReachTimerS;
         public BlessingId EquippedBlessing;
 
         public bool IsDiving => DiveTimerS > 0f;
         public bool IsRecovering => DiveRecoveryTimerS > 0f;
+        public bool HasBufferedAction =>
+            BufferedTouchTimerS > 0f || BufferedAttackTimerS > 0f || BufferedSuperTimerS > 0f || BufferedSpecialTimerS > 0f;
 
         public bool Equals(PlayerState other)
         {
