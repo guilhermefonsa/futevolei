@@ -2,6 +2,20 @@ using System;
 
 namespace Ginga.Core
 {
+    public struct MatchStepEvents
+    {
+        public bool TouchOccurred;
+        public TimingGrade TouchGrade;
+        public int TouchPlayerId;
+        public TeamSide TouchTeam;
+        public bool HeroicDefense;
+        public bool SharkAttackLaunched;
+        public bool NetTapeHit;
+        public bool PointScored;
+        public TeamSide PointWinner;
+        public bool SetJustFinished;
+    }
+
     /// <summary>
     /// Deterministic 120 Hz match simulation: movement, 3-touch rules, scoring (7 pts, cap 9),
     /// Shark Attack Meteoro + Crater, Heroic Defense (+25 Ginga), and Vertical Slice blessings.
@@ -11,6 +25,7 @@ namespace Ginga.Core
         public CoreConfig Config { get; }
         public PhysicsModifiers Modifiers { get; set; }
         public WorldState State { get; private set; }
+        public MatchStepEvents LastEvents { get; private set; }
 
         public MatchSimulation(CoreConfig config = null, PhysicsModifiers? modifiers = null)
         {
@@ -65,6 +80,7 @@ namespace Ginga.Core
 
         public void Step(InputFrame[] inputs)
         {
+            LastEvents = default;
             if (State.SetFinished)
                 return;
 
@@ -99,6 +115,12 @@ namespace Ginga.Core
 
             // Step ball physics (120 Hz RK4 + swept net CCD)
             var ballResult = BallPhysics.StepRK4(ref State.Ball, Config, Modifiers);
+            if (ballResult.HitNetTape)
+            {
+                var ev = LastEvents;
+                ev.NetTapeHit = true;
+                LastEvents = ev;
+            }
 
             if (ballResult.HitGround)
             {
@@ -269,6 +291,8 @@ namespace Ginga.Core
             {
                 float speedMult = grade == TimingGrade.Perfect ? 1.15f : 1.0f;
                 if (State.Ball.IsMagnetizedSet) speedMult *= 1.15f; // Levantamento de Letra bonus
+                if (p.EquippedBlessing == BlessingId.ChapaVulcanica && grade == TimingGrade.Perfect)
+                    speedMult *= 1.12f; // Chapa Vulcânica bonus
                 State.Ball.IsMagnetizedSet = false;
                 State.Ball.Velocity = new Vec3(dirX * 11.0f * speedMult, inp.Move.Y * 3.2f, 6.4f);
                 float spinZ = p.Archetype == ArchetypeId.MalandroOrla ? 3.5f : 1.5f;
@@ -285,6 +309,40 @@ namespace Ginga.Core
             State.Ball.LastTouchPlayerId = p.PlayerId;
             State.Ball.LastTouchTeam = p.Team;
             State.Ball.LastTouchTick = State.Tick;
+
+            var ev = LastEvents;
+            ev.TouchOccurred = true;
+            ev.TouchGrade = grade;
+            ev.TouchPlayerId = p.PlayerId;
+            ev.TouchTeam = p.Team;
+            ev.HeroicDefense = heroicDefense;
+            ev.SharkAttackLaunched = triggerSuper;
+            LastEvents = ev;
+        }
+
+        public void LaunchDefaultServe(TeamSide server, float aimY = 0f)
+        {
+            float dirX = server == TeamSide.Left ? 1f : -1f;
+            LaunchServe(server, new Vec3(dirX * 9.8f, Vec3.Clamp(aimY, -1f, 1f) * 2.2f, 6.8f));
+        }
+
+        public void ApplyBlessingToTeam(TeamSide team, BlessingId blessing)
+        {
+            for (int i = 0; i < State.Players.Length; i++)
+            {
+                if (State.Players[i].Team == team)
+                    State.Players[i].EquippedBlessing = blessing;
+            }
+        }
+
+        public void StartNextSet(bool keepBlessings = true, bool p2IsHuman = false)
+        {
+            BlessingId leftBlessing = keepBlessings ? State.Players[0].EquippedBlessing : BlessingId.None;
+            BlessingId rightBlessing = keepBlessings ? State.Players[2].EquippedBlessing : BlessingId.None;
+            State = CreateInitialState();
+            State.Players[1].IsAI = !p2IsHuman;
+            ApplyBlessingToTeam(TeamSide.Left, leftBlessing);
+            ApplyBlessingToTeam(TeamSide.Right, rightBlessing);
         }
 
         private void SpawnCrater(Vec2 center)
@@ -330,6 +388,8 @@ namespace Ginga.Core
 
             State.ServingTeam = winner;
             State.Ball.Phase = BallPhase.ServeReady;
+            State.Ball.Position = new Vec3(winner == TeamSide.Left ? -6.0f : 6.0f, 0f, 1.2f);
+            State.Ball.Velocity = Vec3.Zero;
             State.Ball.IsSuperSharkAttack = false;
             State.Ball.TouchesOnCurrentSide = 0;
 
@@ -344,6 +404,13 @@ namespace Ginga.Core
                 State.SetFinished = true;
                 State.SetWinner = State.ScoreLeft > State.ScoreRight ? TeamSide.Left : TeamSide.Right;
             }
+
+            var ev = LastEvents;
+            ev.PointScored = true;
+            ev.PointWinner = winner;
+            ev.SetJustFinished = State.SetFinished;
+            LastEvents = ev;
         }
     }
 }
+

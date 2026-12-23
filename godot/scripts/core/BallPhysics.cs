@@ -134,5 +134,79 @@ namespace Ginga.Core
             ball.Velocity = v1;
             return result;
         }
+
+        /// <summary>
+        /// Simulates a value copy of the ball forward using the exact RK4 integrator
+        /// to predict landing position and time-to-sweet-spot for the Timing Ring UI.
+        /// </summary>
+        public static BallLandingPrediction PredictLanding(
+            BallState ball,
+            CoreConfig cfg,
+            PhysicsModifiers mods,
+            int maxTicks = 360)
+        {
+            var pred = new BallLandingPrediction
+            {
+                LandingXY = ball.Position.XY,
+                SweetSpotXY = ball.Position.XY,
+                TimeToSweetSpotS = 0f,
+                TimeToGroundS = 0f,
+                Valid = false
+            };
+
+            if (ball.Phase == BallPhase.Dead || ball.Phase == BallPhase.ServeReady)
+                return pred;
+
+            BallState sim = ball;
+            sim.RemainingExtraBouncesLeft = 0;
+            sim.RemainingExtraBouncesRight = 0;
+            bool foundSweetSpot = false;
+
+            for (int t = 1; t <= maxTicks; t++)
+            {
+                float prevZ = sim.Position.Z;
+                var step = StepRK4(ref sim, cfg, mods);
+
+                if (!foundSweetSpot && sim.Velocity.Z <= 0f && prevZ >= 1.15f && sim.Position.Z <= 1.15f)
+                {
+                    foundSweetSpot = true;
+                    pred.SweetSpotXY = sim.Position.XY;
+                    pred.TimeToSweetSpotS = t * cfg.DeltaTime;
+                }
+
+                if (step.HitGround)
+                {
+                    pred.LandingXY = sim.Position.XY;
+                    pred.TimeToGroundS = t * cfg.DeltaTime;
+                    if (!foundSweetSpot)
+                    {
+                        pred.SweetSpotXY = pred.LandingXY;
+                        pred.TimeToSweetSpotS = pred.TimeToGroundS;
+                    }
+                    pred.Valid = true;
+                    return pred;
+                }
+            }
+
+            pred.LandingXY = sim.Position.XY;
+            pred.TimeToGroundS = maxTicks * cfg.DeltaTime;
+            if (!foundSweetSpot)
+            {
+                pred.SweetSpotXY = pred.LandingXY;
+                pred.TimeToSweetSpotS = pred.TimeToGroundS;
+            }
+            pred.Valid = true;
+            return pred;
+        }
+    }
+
+    public struct BallLandingPrediction
+    {
+        public Vec2 LandingXY;
+        public Vec2 SweetSpotXY;
+        public float TimeToSweetSpotS;
+        public float TimeToGroundS;
+        public bool Valid;
     }
 }
+

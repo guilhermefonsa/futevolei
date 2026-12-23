@@ -1,0 +1,16 @@
+<Project Sdk="Godot.NET.Sdk/4.3.0">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Ginga.Godot</RootNamespace>
+    <AssemblyName>GingaNaAreia</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Exclui scripts/core e tests pois são compilados como projetos isolados (C# puro) -->
+    <Compile Remove="scripts/core/**/*.cs" />
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="scripts/core/Ginga.Core.csproj" />
+  </ItemGroup>
+</Project>

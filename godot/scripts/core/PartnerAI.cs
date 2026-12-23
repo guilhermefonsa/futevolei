@@ -106,6 +106,63 @@ namespace Ginga.Core
             return distAI < distHuman;
         }
 
+        public static InputFrame ComputeEnemyInput(
+            WorldState state,
+            int aiIndex,
+            int partnerIndex,
+            CoreConfig cfg)
+        {
+            var input = new InputFrame();
+            var ai = state.Players[aiIndex];
+            var partner = state.Players[partnerIndex];
+            var ball = state.Ball;
+
+            if (ball.Phase == BallPhase.Dead || ball.Phase == BallPhase.ServeReady)
+                return input;
+
+            bool ballComingRight = ball.Position.X > 0f || ball.Velocity.X > 0f;
+            if (!ballComingRight)
+            {
+                float laneY = aiIndex % 2 == 0 ? -1.8f : 1.8f;
+                Vec2 home = new Vec2(4.2f, laneY);
+                input.Move = SteerTowards(ai.Position, home);
+                return input;
+            }
+
+            Vec2 targetXY = ball.Position.XY;
+            float distSelf = Vec2.Distance(ai.Position, targetXY);
+            float distPartner = Vec2.Distance(partner.Position, targetXY);
+
+            bool iShouldGo = (ball.LastTouchPlayerId != ai.PlayerId)
+                && (ball.LastTouchPlayerId == partner.PlayerId || distSelf <= distPartner + 0.15f);
+
+            if (iShouldGo)
+            {
+                input.Move = SteerTowards(ai.Position, targetXY);
+                if (distSelf <= cfg.TouchReach && ball.Position.Z <= 2.3f && ball.Position.X >= -0.1f)
+                {
+                    if (ball.TouchesOnCurrentSide >= 2)
+                        input.AttackPressed = true;
+                    else
+                        input.TouchPressed = true;
+                }
+                else if (distSelf <= cfg.PeixinhoReach && ball.Position.Z <= 0.65f && ball.Velocity.Z < 0f && ball.Position.X > 0.2f)
+                {
+                    input.DivePressed = true;
+                }
+            }
+            else
+            {
+                Vec2 support = new Vec2(
+                    partner.Position.X > 4.0f ? 2.6f : 4.8f,
+                    partner.Position.Y >= 0f ? -1.8f : 1.8f
+                );
+                input.Move = SteerTowards(ai.Position, support);
+            }
+
+            return input;
+        }
+
         private static Vec2 SteerTowards(Vec2 from, Vec2 to)
         {
             Vec2 diff = to - from;
@@ -113,3 +170,4 @@ namespace Ginga.Core
         }
     }
 }
+

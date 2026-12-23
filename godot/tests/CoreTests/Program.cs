@@ -20,6 +20,8 @@ namespace Ginga.Core.Tests
             Run("6. Shark Attack Meteoro + Crater + Heroic Defense (+25 Ginga)", TestSharkAttackAndHeroicDefense);
             Run("7. Partner AI Arbitration & No Autonomous Super Spending", TestPartnerAI);
             Run("8. JSON Config Files Parse Cleanly", TestJsonConfigs);
+            Run("9. Deterministic Landing Prediction (Timing Ring)", TestLandingPrediction);
+            Run("10. Enemy AI, Blessing Persistence & Step Events", TestEnemyAIAndBlessingLoop);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             Environment.Exit(_failed == 0 ? 0 : 1);
@@ -212,5 +214,52 @@ namespace Ginga.Core.Tests
                 Assert(doc.RootElement.ValueKind == JsonValueKind.Object, $"{file} root must be JSON object");
             }
         }
+
+        private static void TestLandingPrediction()
+        {
+            var cfg = new CoreConfig();
+            var ball = new BallState
+            {
+                Position = new Vec3(-5.0f, -1.0f, 1.8f),
+                Velocity = new Vec3(8.2f, 0.8f, 6.2f),
+                Phase = BallPhase.Live
+            };
+
+            var pred = BallPhysics.PredictLanding(ball, cfg, PhysicsModifiers.Default);
+            Assert(pred.Valid, "Prediction must be valid for a live ball");
+            Assert(pred.TimeToGroundS > 0.5f, "Predicted flight time should be > 0.5s");
+
+            // Step actual RK4 until ground hit and verify exact landing match (error == 0)
+            BallState actual = ball;
+            for (int t = 0; t < 360; t++)
+            {
+                var step = BallPhysics.StepRK4(ref actual, cfg, PhysicsModifiers.Default);
+                if (step.HitGround) break;
+            }
+
+            float err = Vec2.Distance(pred.LandingXY, actual.Position.XY);
+            Assert(err < 1e-4f, $"Predicted landing diverged from RK4 simulation by {err}");
+        }
+
+        private static void TestEnemyAIAndBlessingLoop()
+        {
+            var sim = new MatchSimulation();
+            sim.LaunchDefaultServe(TeamSide.Left, 0f);
+            Assert(sim.State.Ball.Phase == BallPhase.Live, "LaunchDefaultServe must make ball Live");
+
+            // Move ball onto right side and verify enemy AI moves toward it
+            sim.State.Ball.Position = new Vec3(4.0f, 0.5f, 1.4f);
+            sim.State.Ball.Velocity = new Vec3(2.0f, 0f, -1.0f);
+            var enemyInput = PartnerAI.ComputeEnemyInput(sim.State, 2, 3, sim.Config);
+            Assert(enemyInput.Move.Magnitude > 0.1f || enemyInput.TouchPressed, "Enemy AI should react to ball on right side");
+
+            // Apply blessing and start next set keeping build
+            sim.ApplyBlessingToTeam(TeamSide.Left, BlessingId.ChapaVulcanica);
+            sim.StartNextSet(keepBlessings: true, p2IsHuman: true);
+            Assert(sim.State.Players[0].EquippedBlessing == BlessingId.ChapaVulcanica, "Blessing must persist across sets");
+            Assert(!sim.State.Players[1].IsAI, "P2 should be human when p2IsHuman=true");
+            Assert(sim.State.ScoreLeft == 0 && sim.State.ScoreRight == 0, "Scores must reset on StartNextSet");
+        }
     }
 }
+
