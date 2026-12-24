@@ -150,25 +150,37 @@ namespace Ginga.Core
         public float PingSobeTimerS;
         public float PingSoltaTimerS;
 
+        public void CopyFrom(WorldState source)
+        {
+            if (source == null)
+                throw new ArgumentNullException(nameof(source));
+
+            Tick = source.Tick;
+            HitstopTimerS = source.HitstopTimerS;
+            Ball = source.Ball;
+            ScoreLeft = source.ScoreLeft;
+            ScoreRight = source.ScoreRight;
+            GingaLeft = source.GingaLeft;
+            GingaRight = source.GingaRight;
+            SetFinished = source.SetFinished;
+            SetWinner = source.SetWinner;
+            ServingTeam = source.ServingTeam;
+            PingSobeTimerS = source.PingSobeTimerS;
+            PingSoltaTimerS = source.PingSoltaTimerS;
+
+            if (Players == null || Players.Length != source.Players.Length)
+                Players = new PlayerState[source.Players.Length];
+            if (Craters == null || Craters.Length != source.Craters.Length)
+                Craters = new CraterState[source.Craters.Length];
+
+            Array.Copy(source.Players, Players, source.Players.Length);
+            Array.Copy(source.Craters, Craters, source.Craters.Length);
+        }
+
         public WorldState Clone()
         {
-            var copy = new WorldState
-            {
-                Tick = Tick,
-                HitstopTimerS = HitstopTimerS,
-                Ball = Ball,
-                ScoreLeft = ScoreLeft,
-                ScoreRight = ScoreRight,
-                GingaLeft = GingaLeft,
-                GingaRight = GingaRight,
-                SetFinished = SetFinished,
-                SetWinner = SetWinner,
-                ServingTeam = ServingTeam,
-                PingSobeTimerS = PingSobeTimerS,
-                PingSoltaTimerS = PingSoltaTimerS
-            };
-            Array.Copy(Players, copy.Players, Players.Length);
-            Array.Copy(Craters, copy.Craters, Craters.Length);
+            var copy = new WorldState();
+            copy.CopyFrom(this);
             return copy;
         }
     }

@@ -28,13 +28,15 @@ namespace Ginga.Core
     {
         public CoreConfig Config { get; }
         public PhysicsModifiers Modifiers { get; set; }
+        public ArchetypesBuildsConfig BuildsConfig { get; }
         public WorldState State { get; private set; }
         public MatchStepEvents LastEvents { get; private set; }
 
-        public MatchSimulation(CoreConfig config = null, PhysicsModifiers? modifiers = null)
+        public MatchSimulation(CoreConfig config = null, PhysicsModifiers? modifiers = null, ArchetypesBuildsConfig buildsConfig = null)
         {
             Config = config ?? new CoreConfig();
             Modifiers = modifiers ?? PhysicsModifiers.Default;
+            BuildsConfig = buildsConfig ?? ArchetypesBuildsConfig.CreateDefault();
             State = CreateInitialState();
         }
 
@@ -174,12 +176,16 @@ namespace Ginga.Core
             else
                 p.CoyoteReachTimerS = Math.Max(0f, p.CoyoteReachTimerS - dt);
 
+            var archDef = BuildsConfig.GetArchetype(p.Archetype);
+
             if (p.DiveTimerS > 0f)
             {
                 p.DiveTimerS = Math.Max(0f, p.DiveTimerS - dt);
                 if (p.DiveTimerS == 0f)
                 {
-                    float recMult = p.EquippedBlessing == BlessingId.PeixinhoFoguete ? 0.80f : 1.0f;
+                    float recMult = 1.0f;
+                    if (p.EquippedBlessing == BlessingId.PeixinhoFoguete)
+                        recMult = BuildsConfig.GetBlessing(BlessingId.PeixinhoFoguete)?.GetRecoveryReductionMult(1, 0.80f) ?? 0.80f;
                     if (p.Archetype == ArchetypeId.Capoeirista) recMult *= 0.75f;
                     p.DiveRecoveryTimerS = Config.PeixinhoRecoveryS * recMult;
                 }
@@ -196,7 +202,8 @@ namespace Ginga.Core
                     Vec2 dir = inp.Move.Magnitude > 0.1f ? inp.Move.Normalized : new Vec2(p.Team == TeamSide.Left ? 1f : -1f, 0f);
                     p.Velocity = dir * Config.PeixinhoSpeed;
                     p.DiveTimerS = Config.PeixinhoDurationS;
-                    float cd = Config.PeixinhoCooldownS * (p.Archetype == ArchetypeId.Capoeirista ? 0.82f : 1.0f);
+                    float diveCdMult = archDef?.Modifiers.PeixinhoCooldownMult ?? (p.Archetype == ArchetypeId.Capoeirista ? 0.82f : 1.0f);
+                    float cd = Config.PeixinhoCooldownS * diveCdMult;
                     p.DiveCooldownS = Math.Max(Config.PeixinhoMinCooldownS, cd);
 
                     var evDive = LastEvents;
@@ -206,7 +213,8 @@ namespace Ginga.Core
                 }
                 else
                 {
-                    float speedMult = Modifiers.MoveSpeedMult * (p.Archetype == ArchetypeId.MalandroOrla ? 1.06f : 1.04f);
+                    float archSpeedMult = archDef?.Modifiers.MoveSpeedMult ?? (p.Archetype == ArchetypeId.MalandroOrla ? 1.06f : 1.04f);
+                    float speedMult = Modifiers.MoveSpeedMult * archSpeedMult;
                     // Apply crater slow if inside an active crater
                     for (int c = 0; c < State.Craters.Length; c++)
                     {
@@ -248,12 +256,22 @@ namespace Ginga.Core
             bool wantSpecial = (inp.SpecialPressed || p.BufferedSpecialTimerS > 0f) && p.SpecialCooldownS <= 0f;
             bool wantAttack = inp.AttackPressed || p.BufferedAttackTimerS > 0f;
 
-            float reach = p.IsDiving ? Config.PeixinhoReach : Config.TouchReach;
-            if (p.Archetype == ArchetypeId.Capoeirista && p.IsDiving) reach *= 1.18f;
-            if (p.EquippedBlessing == BlessingId.PeixinhoFoguete && p.IsDiving) reach *= 1.15f;
+            var archDef = BuildsConfig.GetArchetype(p.Archetype);
+            var sharkDef = BuildsConfig.DefaultSharkAttack;
 
-            // Capoeirista Meia-Lua Aérea reaches higher balls (up to 3.15m)
-            float maxHeightZ = (wantSpecial && p.Archetype == ArchetypeId.Capoeirista) ? 3.15f : 2.6f;
+            float reach = p.IsDiving ? Config.PeixinhoReach : Config.TouchReach;
+            if (p.IsDiving)
+            {
+                float archDiveReach = archDef?.Modifiers.PeixinhoReachMult ?? (p.Archetype == ArchetypeId.Capoeirista ? 1.18f : 1.0f);
+                reach *= archDiveReach;
+                if (p.EquippedBlessing == BlessingId.PeixinhoFoguete)
+                    reach *= BuildsConfig.GetBlessing(BlessingId.PeixinhoFoguete)?.GetReachMult(1, 1.15f) ?? 1.15f;
+            }
+
+            // Capoeirista Meia-Lua Aérea reaches higher balls (from archetypes_builds.json max_intercept_z_m, default 3.2m)
+            float maxHeightZ = (wantSpecial && p.Archetype == ArchetypeId.Capoeirista)
+                ? (archDef?.Special.MaxInterceptZM ?? 3.2f)
+                : 2.6f;
 
             float distXY = Vec2.Distance(p.Position, State.Ball.Position.XY);
             bool inReach = (distXY <= reach && State.Ball.Position.Z <= maxHeightZ)
@@ -309,28 +327,30 @@ namespace Ginga.Core
 
             bool isCombo3 = State.Ball.TouchesOnCurrentSide == 3 && State.Ball.PerfectTouchesInChain >= 3;
             int gingaGain = TimingSystem.ComputeGingaGain(
-                grade, Config, isCombo3, heroicDefense, p.EquippedBlessing, State.Ball.TouchesOnCurrentSide);
+                grade, Config, isCombo3, heroicDefense, p.EquippedBlessing, State.Ball.TouchesOnCurrentSide, BuildsConfig);
             AddGinga(p.Team, gingaGain);
 
-            // Check Shark Attack Meteoro activation (100 Barra de Ginga)
+            // Check Shark Attack Meteoro activation (from archetypes_builds.json ginga_cost, default 100)
             int teamGinga = p.Team == TeamSide.Left ? State.GingaLeft : State.GingaRight;
-            bool triggerSuper = wantSuper && teamGinga >= Config.GingaMax;
+            int superCost = sharkDef?.GingaCost ?? Config.GingaMax;
+            bool triggerSuper = wantSuper && teamGinga >= superCost;
             bool triggerSpecial = !triggerSuper && wantSpecial;
             float dirX = p.Team == TeamSide.Left ? 1f : -1f;
 
             if (triggerSuper)
             {
-                SetGinga(p.Team, 0);
+                SetGinga(p.Team, Math.Max(0, teamGinga - superCost));
                 State.Ball.IsSuperSharkAttack = true;
                 State.Ball.Phase = BallPhase.SpecialSuper;
-                State.HitstopTimerS = Config.SharkAttackHitstopS;
-                float speed = 13.5f * Config.SharkAttackSpeedMult;
+                State.HitstopTimerS = sharkDef?.HitstopS ?? Config.SharkAttackHitstopS;
+                float sharkSpeedMult = sharkDef?.SpeedMult ?? Config.SharkAttackSpeedMult;
+                float speed = 13.5f * sharkSpeedMult;
                 State.Ball.Velocity = new Vec3(dirX * speed, inp.Move.Y * 3.5f, 4.8f);
                 State.Ball.Spin = new Vec3(0f, dirX * 4f, 0f);
             }
             else if (triggerSpecial)
             {
-                p.SpecialCooldownS = Config.SpecialCooldownS;
+                p.SpecialCooldownS = archDef?.Special.CooldownS ?? Config.SpecialCooldownS;
                 State.HitstopTimerS = 0.060f;
                 State.Ball.IsMagnetizedSet = false;
 
@@ -351,7 +371,8 @@ namespace Ginga.Core
             else if (wantAttack || State.Ball.TouchesOnCurrentSide == 3)
             {
                 float speedMult = grade == TimingGrade.Perfect ? 1.15f : 1.0f;
-                if (State.Ball.IsMagnetizedSet) speedMult *= 1.15f; // Levantamento de Letra bonus
+                if (State.Ball.IsMagnetizedSet)
+                    speedMult *= BuildsConfig.GetBlessing(BlessingId.LevantamentoDeLetra)?.GetThirdTouchSpeedMult(1, 1.15f) ?? 1.15f; // Levantamento de Letra bonus
                 if (p.EquippedBlessing == BlessingId.ChapaVulcanica && grade == TimingGrade.Perfect)
                     speedMult *= 1.12f; // Chapa Vulcânica bonus
                 State.Ball.IsMagnetizedSet = false;
@@ -421,12 +442,13 @@ namespace Ginga.Core
                     slot = i;
                 }
             }
+            var sharkDef = BuildsConfig.DefaultSharkAttack;
             State.Craters[slot] = new CraterState
             {
                 Center = center,
-                Radius = Config.SharkAttackCraterRadius,
-                RemainingDurationS = Config.SharkAttackCraterDurationS,
-                SlowMult = Config.SharkAttackCraterSlowMult
+                Radius = sharkDef?.CraterRadiusM ?? Config.SharkAttackCraterRadius,
+                RemainingDurationS = sharkDef?.CraterDurationS ?? Config.SharkAttackCraterDurationS,
+                SlowMult = sharkDef?.CraterSlowMult ?? Config.SharkAttackCraterSlowMult
             };
         }
 

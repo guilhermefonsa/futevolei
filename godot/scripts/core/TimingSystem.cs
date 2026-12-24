@@ -25,7 +25,8 @@ namespace Ginga.Core
             bool isThirdTouchPerfectChain,
             bool isHeroicSuperDefense,
             BlessingId blessing = BlessingId.None,
-            int touchNumber = 1)
+            int touchNumber = 1,
+            ArchetypesBuildsConfig buildsConfig = null)
         {
             int gain = grade switch
             {
@@ -39,11 +40,17 @@ namespace Ginga.Core
                 gain += cfg.GingaCombo3PerfectBonus;
 
             if (isHeroicSuperDefense)
-                gain += cfg.GingaSuperDefenseBonus;
+            {
+                int heroicBonus = buildsConfig?.DefaultSharkAttack?.HeroicDefenseGingaBonus ?? cfg.GingaSuperDefenseBonus;
+                gain += heroicBonus;
+            }
 
-            // Vertical Slice Blessing: Peito de Aço (Nv. 1: +6 Ginga on Perfect 1st touch)
+            // Vertical Slice Blessing: Peito de Aço (Nv. 1 default from buildsConfig)
             if (blessing == BlessingId.PeitoDeAco && touchNumber == 1 && grade == TimingGrade.Perfect)
-                gain += 6;
+            {
+                float extra = buildsConfig?.GetBlessing(BlessingId.PeitoDeAco)?.GetExtraGinga(1, 6f) ?? 6f;
+                gain += (int)Math.Round(extra);
+            }
 
             return gain;
         }

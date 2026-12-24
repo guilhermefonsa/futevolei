@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../scripts/core/Ginga.Core.csproj" />
+    <Compile Include="../../scripts/network/*.cs" Link="network/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

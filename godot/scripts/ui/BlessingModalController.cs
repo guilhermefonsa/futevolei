@@ -27,6 +27,12 @@ namespace Ginga.Godot.UI
         private Button _confirmButton;
         private BlessingId _selectedBlessing = BlessingId.None;
         private int _rotationOffset = 0;
+        private ArchetypesBuildsConfig _buildsConfig;
+
+        public void ApplyBuildsConfig(ArchetypesBuildsConfig buildsConfig)
+        {
+            _buildsConfig = buildsConfig;
+        }
 
         public override void _Ready()
         {
@@ -57,11 +63,12 @@ namespace Ginga.Godot.UI
             for (int i = 0; i < 3; i++)
             {
                 var item = _catalog[(_rotationOffset + i) % _catalog.Length];
+                string displayTitle = _buildsConfig?.GetBlessing(item.Id)?.Name ?? item.Title;
                 var btn = new Button
                 {
                     CustomMinimumSize = new Vector2(270, 210),
                     ToggleMode = true,
-                    Text = $"{item.Title}\n[{item.Tag}]\n\n{item.Desc}"
+                    Text = $"{displayTitle}\n[{item.Tag}]\n\n{item.Desc}"
                 };
                 btn.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 btn.AddThemeFontSizeOverride("font_size", 15);

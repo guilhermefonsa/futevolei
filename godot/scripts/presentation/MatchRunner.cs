@@ -42,7 +42,8 @@ namespace Ginga.Godot.Presentation
         public override void _Ready()
         {
             CoreConfig cfg = LoadCoreConfig();
-            _sim = new MatchSimulation(cfg);
+            ArchetypesBuildsConfig builds = LoadArchetypesBuildsConfig(cfg);
+            _sim = new MatchSimulation(cfg, buildsConfig: builds);
 
             _camera = GetNodeOrNull<Camera3D>(CameraPath);
             if (_camera != null)
@@ -54,6 +55,9 @@ namespace Ginga.Godot.Presentation
             _sfx = GetNodeOrNull<ProceduralSfxPlayer>(SfxPath);
             _hud = GetNodeOrNull<MatchHudController>(HudPath);
             _blessingModal = GetNodeOrNull<BlessingModalController>(BlessingModalPath);
+
+            _hud?.ApplyBuildsConfig(builds);
+            _blessingModal?.ApplyBuildsConfig(builds);
 
             if (_blessingModal != null)
                 _blessingModal.BlessingConfirmed += OnBlessingConfirmed;
@@ -75,6 +79,31 @@ namespace Ginga.Godot.Presentation
                 return CoreConfigLoader.LoadFromJson(json);
             }
             return new CoreConfig();
+        }
+
+        private static ArchetypesBuildsConfig LoadArchetypesBuildsConfig(CoreConfig coreConfig)
+        {
+            const string path = "res://data/configs/archetypes_builds.json";
+            if (!FileAccess.FileExists(path))
+            {
+                GD.PushWarning($"Archetypes/builds config not found at '{path}'. Using defaults.");
+                return ArchetypesBuildsConfig.CreateDefault();
+            }
+
+            string json = FileAccess.GetFileAsString(path);
+            var result = ArchetypesBuildsLoader.LoadFromJson(json, coreConfig);
+
+            foreach (string warning in result.Warnings)
+                GD.PushWarning($"[archetypes_builds.json] {warning}");
+
+            if (result.IsFallback)
+            {
+                foreach (string error in result.Errors)
+                    GD.PushError($"[archetypes_builds.json] {error}");
+                GD.PushWarning("[archetypes_builds.json] Falling back to default archetypes/builds config.");
+            }
+
+            return result.Config;
         }
 
         public override void _PhysicsProcess(double delta)

@@ -18,6 +18,12 @@ namespace Ginga.Godot.UI
         private Label _bannerLabel;
         private Label _servePromptLabel;
         private float _bannerTimer;
+        private ArchetypesBuildsConfig _buildsConfig;
+
+        public void ApplyBuildsConfig(ArchetypesBuildsConfig buildsConfig)
+        {
+            _buildsConfig = buildsConfig;
+        }
 
         public override void _Ready()
         {
@@ -224,8 +230,12 @@ namespace Ginga.Godot.UI
             return lbl;
         }
 
-        private static string FormatBlessingName(BlessingId id)
+        private string FormatBlessingName(BlessingId id)
         {
+            string configured = _buildsConfig?.GetBlessing(id)?.Name;
+            if (!string.IsNullOrWhiteSpace(configured))
+                return configured;
+
             return id switch
             {
                 BlessingId.PeitoDeAco => "Peito de Aço",
