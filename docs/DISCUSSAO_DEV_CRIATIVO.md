@@ -86,6 +86,7 @@ Ao retomar ou devolver uma demanda, siga o [fluxo de continuidade](../README.md#
 
 | Data | ID / Tema | Decisão | Responsáveis |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | D11 · Revisar logotipo e símbolo da dupla | Guilherme aprovou o [ícone V3](../godot/art/title/icone.png) e a abertura em [720p](marca/abertura.png) e [1080p](marca/abertura-1080.png). Base 24b6393. Iniciar Title.tscn e conferir solo e dupla no HUD. Ao integrar a DEV-001, preservar a seleção em MatchRunner e validar controle físico e exportação. | Codex + Antigravity |
 | 2026-12-23 | Governança Dev ↔ Criativo | Criado este documento como canal oficial assíncrono e referenciado no `AGENTS.md`. Dev prioriza infraestrutura desacoplada do criativo final usando greybox e JSONs versionados. | Dev + Usuário |
 | 2026-12-24 | Infra: Rollback & Replay (`Ginga.Core`) | Implementados `StateSerializer` (binário little-endian + FNV-1a 64-bit), `RollbackBuffer` (ring buffer de 16 frames zero-alloc) e `ReplayRecorder`/`ReplayRunner`. `CoreTests`: `16/16` passando. | Antigravity (Dev) |
 | 2026-12-24 | Infra: CI + Loader Data-Driven + `ITransport` Loopback | Criado `.github/workflows/ci.yml` (`core-tests` em `net10.0`), loader/validador puro `MiniJson` + `ArchetypesBuildsConfig`/`ArchetypesBuildsLoader` integrado ao runtime (`MatchSimulation`, `TimingSystem`, `MatchRunner`, HUD/Modal), guard em `RollbackBuffer.SaveInputs`, e camada `Ginga.Network` (`ITransport`, `NetworkPackets` 14B/22B, `LoopbackTransport`/`LoopbackBus` determinístico por seed e `RollbackSession`). | Antigravity (Dev) |

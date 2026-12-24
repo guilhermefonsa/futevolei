@@ -12,7 +12,8 @@ config_version=5
 
 config/name="Ginga na Areia"
 config/description="Futevôlei 2v2 arcade roguelite brasileiro — Godot 4 (.NET / C#)"
-run/main_scene="res://scenes/MainMatch.tscn"
+run/main_scene="res://scenes/Title.tscn"
+config/icon="res://art/title/icone.png"
 config/features=PackedStringArray("4.3", "C#", "Forward Plus")
 
 [display]

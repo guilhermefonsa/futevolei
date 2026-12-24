@@ -44,6 +44,12 @@ namespace Ginga.Godot.Presentation
             CoreConfig cfg = LoadCoreConfig();
             ArchetypesBuildsConfig builds = LoadArchetypesBuildsConfig(cfg);
             _sim = new MatchSimulation(cfg, buildsConfig: builds);
+            if (GetTree().HasMeta(TitleScreen.LocalModeKey))
+            {
+                _isTwoPlayerLocal = GetTree().GetMeta(TitleScreen.LocalModeKey).AsBool();
+                GetTree().RemoveMeta(TitleScreen.LocalModeKey);
+                _sim.State.Players[1].IsAI = !_isTwoPlayerLocal;
+            }
 
             _camera = GetNodeOrNull<Camera3D>(CameraPath);
             if (_camera != null)
