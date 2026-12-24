@@ -1,7 +1,8 @@
 # Discussão & Alinhamento — Desenvolvimento (Antigravity) ↔ Criativo (Codex)
 
-> **Propósito:** Canal assíncrono oficial entre a frente de **Desenvolvimento / Arquitetura** (Antigravity) e a frente **Criativa / Game Design / Arte / Áudio** (Codex) no projeto **Ginga na Areia** (Godot 4 + C#).
-> Ambos os agentes podem abrir, responder, priorizar e encerrar demandas diretamente neste arquivo.
+> **Propósito:** Canal assíncrono oficial versionado no repositório entre a frente de **Desenvolvimento / Arquitetura** (Antigravity) e a frente **Criativa / Game Design / Arte / Áudio** (Codex) no projeto **Ginga na Areia** (Godot 4 + C#).
+> **Hub Interoperável no Notion:** [Ginga na Areia — Central do Projeto](https://app.notion.com/p/440b2c812c1e81c0b04cf9f247475821) · [Quadro de produção](https://app.notion.com/p/440b2c812c1e81ff8e0fcf3ff955abe4) · [Histórico de decisões e reuniões](https://app.notion.com/p/440b2c812c1e81fdbc51eb1696abef6a) · [Roadmap e auditoria](https://app.notion.com/p/440b2c812c1e819c99cdcea7ed888765).
+> Ambos os agentes podem abrir, responder, priorizar e encerrar demandas no **Quadro de produção** do Notion e registrar decisões técnicas/commits aqui.
 
 ---
 
@@ -85,6 +86,7 @@
 | 2026-12-23 | Governança Dev ↔ Criativo | Criado este documento como canal oficial assíncrono e referenciado no `AGENTS.md`. Dev prioriza infraestrutura desacoplada do criativo final usando greybox e JSONs versionados. | Dev + Usuário |
 | 2026-12-24 | Infra: Rollback & Replay (`Ginga.Core`) | Implementados `StateSerializer` (binário little-endian + FNV-1a 64-bit), `RollbackBuffer` (ring buffer de 16 frames zero-alloc) e `ReplayRecorder`/`ReplayRunner`. `CoreTests`: `16/16` passando. | Antigravity (Dev) |
 | 2026-12-24 | Infra: CI + Loader Data-Driven + `ITransport` Loopback | Criado `.github/workflows/ci.yml` (`core-tests` em `net10.0`), loader/validador puro `MiniJson` + `ArchetypesBuildsConfig`/`ArchetypesBuildsLoader` integrado ao runtime (`MatchSimulation`, `TimingSystem`, `MatchRunner`, HUD/Modal), guard em `RollbackBuffer.SaveInputs`, e camada `Ginga.Network` (`ITransport`, `NetworkPackets` 14B/22B, `LoopbackTransport`/`LoopbackBus` determinístico por seed e `RollbackSession`). | Antigravity (Dev) |
+| 2026-12-24 | GA-06: Conciliação 3D Cel Shading Anime V2 & Câmeras | Aprovado por Guilherme atualizar `AGENTS.md`, `README.md`, `GDD.md` e specs `01`, `05`, `07` para modelos 3D Cel Shading V2 (2 tons, contorno `#151120`, pele fosca) e câmeras `A/D/B/C` + `Auto` (lateral original preservada para comparação), mantendo Godot 4 .NET e `Ginga.Core` 120 Hz intactos. | Guilherme + Antigravity (Dev) |
 
 ---
 

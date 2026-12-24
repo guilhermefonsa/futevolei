@@ -59,17 +59,19 @@ A quadra oficial de futevôlei mede `18,0 m × 9,0 m` com rede a `2,20 m`. Para 
 | **Margem Fora-de-Quadra (Run-off)** | `3,00 m` (X) / `2,25 m` (Y) | Arena jogável total: `22,0 m × 13,5 m` | Espaço para defesas heroicas e *Peixinhos* fora das linhas |
 | **Largura das Linhas (Fita na Areia)** | `0,06 m` | Contadas **para dentro** | Qualquer toque da bola sobre a fita da linha é **DENTRO** |
 
-### 2.3 Câmera 2.5D, Projeção e Sombra Dinâmica
+### 2.3 Câmera, Projeção e Sombra Dinâmica (Lateral de Referência vs. Traseira 3D V2)
 
-- **Enquadramento:** Câmera top-down inclinada estilo *Hades* / *Moonlighter* com inclinação fixa de **`51°`** em relação ao solo, enquadrando 100% da arena sem *split-screen* em Co-op Local.
-- **Fórmula de Projeção (Mundo → Tela em pixels, escala base `PPU = 84 px/m` em `1920×1080`, `X_centro = 960 px`, `Y_centro = 600 px`):**
+- **Direção V2 (em avaliação — GA-06):** A camada de apresentação usa `Camera3D` real em perspectiva com **4 presets traseiros** orientados do fundo da equipe local para a rede — **A (Imersiva)**, **D (Ginga — padrão)**, **B (Clássica)** e **C (Tática)** — além do modo **Auto** e proteção dinâmica de enquadramento (margem de `6%` + área efetiva do HUD). Os parâmetros vivem em `godot/data/configs/camera_v2.json` e a simulação física em `Ginga.Core` permanece inalterada.
+- **Referência Lateral Fixa (Original / Comparação):** Câmera top-down inclinada estilo *Hades* / *Moonlighter* com inclinação fixa de **`51°`** em relação ao solo, enquadrando 100% da arena sem *split-screen* em Co-op Local.
+- **Fórmula de Projeção da Referência Lateral (Mundo → Tela em pixels, escala base `PPU = 84 px/m` em `1920×1080`, `X_centro = 960 px`, `Y_centro = 600 px`):**
   ```text
   X_tela = 960 + X * PPU
   Y_tela = 600 + (Y * 0,78 - Z * 0,65) * PPU
   ```
   - Com arena total `22,0 m × 13,5 m` e `Y_centro = 600 px` (`camera_center_y_1080p`), a projeção ocupa `1848 px` de largura útil (`96,2%`) e o plano da areia ocupa `Y_tela ∈ [158, 1042] px` (`884,5 px`), mantendo um levantamento alto (`Z = 4,21 m`) na linha lateral superior (`Y = -4,50 m`) em `Y_tela ≈ 75 px` — abaixo da faixa do HUD superior (`64 px`).
   - *Nota trigonométrica:* `Y_scale = 0,78 ≈ sin(51°) = 0,777`, enquanto `Z_scale = 0,65` aplica uma elevação vertical estilizada de `+3,3%` sobre `cos(51°) = 0,629` para reforçar a legibilidade de altura da rede e levantamentos.
-- **Micro-Zoom Dinâmico:** Em **Levantamentos Perfeitos (2º Toque)** e ativações de **Jogada de Placa**, a câmera aplica zoom suave de **`+6%` a `+10%`** (`lerp 120 ms`) focado no ponto médio entre a bola e o atacante, retornando ao enquadramento base em **`220 ms`** após o impacto.
+  - Na vista traseira 3D V2, a projeção usa diretamente a matriz da `Camera3D` (não a fórmula lateral em pixels).
+- **Micro-Zoom Dinâmico:** Em **Levantamentos Perfeitos (2º Toque)** e ativações de **Jogada de Placa**, a câmera aplica zoom suave de **`+6%` a `+10%`** (`lerp 120 ms`) focado no ponto médio entre a bola e o atacante, retornando ao enquadramento base em **`220 ms`** após o impacto — limitado à folga de enquadramento disponível e desativado quando **Movimento Reduzido** está ativo.
 - **Sombra Dinâmica na Areia (Leitura de Altura `Z`):**
   - Projetada sempre diretamente sob a bola em `(X_bola, Y_bola, 0)`.
   - **Escala da Sombra:** `S_sombra(Z) = clamp(1,00 - 0,11 * Z, 0,38, 1,00)` (a `Z = 0 m` possui raio base `0,22 m`; a `Z ≥ 5,64 m` estabiliza no mínimo de `38%`).

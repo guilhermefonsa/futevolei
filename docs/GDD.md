@@ -10,7 +10,7 @@
 
 ## 1. Visão Executiva (Elevator Pitch)
 
-**Ginga na Areia** é um jogo de **futevôlei arcade roguelite 2v2** em 2.5D estilizado, lúdico e inspirado na **cultura brasileira praiana**. Em câmera top-down inclinada com **rede na vertical**, você e seu parceiro (local, online ou IA) atravessam o **Circuito da Orla** em runs de `20–25 min`. O **tempo de bola** (Anel de Timing + cadeia de 3 toques) carrega **Jogadas de Placa** caóticas estilo *Mario Strikers*, enquanto Bênçãos (4 slots estilo *Hades*), Artefatos praianos e Sinergias 2P transformam cada partida.
+**Ginga na Areia** é um jogo de **futevôlei arcade roguelite 2v2** em **3D Cel Shading Anime V2** (dois tons, contornos ameixa `#151120`, pele fosca), lúdico e inspirado na **cultura brasileira praiana**. Em **câmera traseira ajustável em avaliação** (`A/D/B/C` + `Auto`, preservando a vista lateral inclinada como referência de teste), você e seu parceiro (local, online ou IA) atravessam o **Circuito da Orla** em runs de `20–25 min`. O **tempo de bola** (Anel de Timing + cadeia de 3 toques) carrega **Jogadas de Placa** caóticas estilo *Mario Strikers*, enquanto Bênçãos (4 slots estilo *Hades*), Artefatos praianos e Sinergias 2P transformam cada partida.
 
 ---
 

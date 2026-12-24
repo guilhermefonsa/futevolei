@@ -13,13 +13,41 @@ namespace Ginga.Godot.Presentation
 
         private Node3D _bodyPivot;
         private MeshInstance3D _torsoMesh;
+        private MeshInstance3D _headMesh;
         private MeshInstance3D _ringMesh;
         private Label3D _tagLabel;
         private Label3D _pingLabel;
+        private bool _useCelV2 = true;
+        private bool _outlineEnabled = true;
 
         public override void _Ready()
         {
             BuildVisuals();
+        }
+
+        public void SetVisualMode(bool useCelV2, bool outlineEnabled)
+        {
+            if (_useCelV2 == useCelV2 && _outlineEnabled == outlineEnabled)
+                return;
+            _useCelV2 = useCelV2;
+            _outlineEnabled = outlineEnabled;
+            ApplyBodyMaterials();
+        }
+
+        private void ApplyBodyMaterials()
+        {
+            if (_torsoMesh != null)
+            {
+                _torsoMesh.MaterialOverride = _useCelV2
+                    ? CelShadingMaterialFactory.CreateCelMaterial(StitchPalette.CoralPrimary, _outlineEnabled ? 2.5f : 0f)
+                    : new StandardMaterial3D { AlbedoColor = StitchPalette.CoralPrimary, Roughness = 0.65f };
+            }
+            if (_headMesh != null)
+            {
+                _headMesh.MaterialOverride = _useCelV2
+                    ? CelShadingMaterialFactory.CreateCelMaterial(StitchPalette.SandLight, _outlineEnabled ? 2.2f : 0f, rimStrength: 0.10f)
+                    : new StandardMaterial3D { AlbedoColor = StitchPalette.SandLight, Roughness = 0.6f };
+            }
         }
 
         public void SyncState(PlayerState state, string pingText = "")
@@ -31,8 +59,8 @@ namespace Ginga.Godot.Presentation
                 ? (state.Archetype == ArchetypeId.MalandroOrla ? StitchPalette.CoralPrimary : StitchPalette.OceanTurquoise)
                 : (state.Archetype == ArchetypeId.MalandroOrla ? StitchPalette.SurfacePanel : StitchPalette.SurfaceDark);
 
-            if (_torsoMesh?.MaterialOverride is StandardMaterial3D mat)
-                mat.AlbedoColor = jerseyColor;
+            if (_torsoMesh?.MaterialOverride != null)
+                CelShadingMaterialFactory.SetColor(_torsoMesh.MaterialOverride, jerseyColor);
 
             // Anel de identificação no chão
             if (_ringMesh?.MaterialOverride is StandardMaterial3D ringMat)
@@ -119,28 +147,20 @@ namespace Ginga.Godot.Presentation
             {
                 Name = "Torso",
                 Mesh = new CapsuleMesh { Radius = 0.32f, Height = 1.15f },
-                Position = new Vector3(0f, 0.72f, 0f),
-                MaterialOverride = new StandardMaterial3D
-                {
-                    AlbedoColor = StitchPalette.CoralPrimary,
-                    Roughness = 0.65f
-                }
+                Position = new Vector3(0f, 0.72f, 0f)
             };
             _bodyPivot.AddChild(_torsoMesh);
 
             // Cabeça estilizada
-            var head = new MeshInstance3D
+            _headMesh = new MeshInstance3D
             {
                 Name = "Head",
                 Mesh = new SphereMesh { Radius = 0.24f },
-                Position = new Vector3(0f, 1.52f, 0f),
-                MaterialOverride = new StandardMaterial3D
-                {
-                    AlbedoColor = StitchPalette.SandLight,
-                    Roughness = 0.6f
-                }
+                Position = new Vector3(0f, 1.52f, 0f)
             };
-            _bodyPivot.AddChild(head);
+            _bodyPivot.AddChild(_headMesh);
+
+            ApplyBodyMaterials();
 
             // Etiqueta acima da cabeça
             _tagLabel = new Label3D

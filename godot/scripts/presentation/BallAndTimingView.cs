@@ -15,35 +15,48 @@ namespace Ginga.Godot.Presentation
         private MeshInstance3D _targetRingMesh;
         private MeshInstance3D _shrinkingRingMesh;
 
+        private bool _useCelV2 = true;
+        private bool _outlineEnabled = true;
+
         public override void _Ready()
         {
             BuildVisuals();
+        }
+
+        public void SetVisualMode(bool useCelV2, bool outlineEnabled)
+        {
+            if (_useCelV2 == useCelV2 && _outlineEnabled == outlineEnabled)
+                return;
+            _useCelV2 = useCelV2;
+            _outlineEnabled = outlineEnabled;
+            if (_ballMesh != null)
+            {
+                _ballMesh.MaterialOverride = _useCelV2
+                    ? CelShadingMaterialFactory.CreateCelMaterial(StitchPalette.WhiteLine, _outlineEnabled ? 2.4f : 0f, rimStrength: 0.22f)
+                    : new StandardMaterial3D { AlbedoColor = StitchPalette.WhiteLine, Roughness = 0.35f };
+            }
         }
 
         public void SyncState(BallState ball, BallLandingPrediction prediction, CoreConfig cfg)
         {
             // 1. Bola 3D
             _ballMesh.Position = CoordConverter.ToGodot(ball.Position);
-            if (_ballMesh.MaterialOverride is StandardMaterial3D ballMat)
+            if (_ballMesh.MaterialOverride != null)
             {
                 if (ball.IsSuperSharkAttack)
                 {
-                    ballMat.AlbedoColor = StitchPalette.CoralPrimary;
-                    ballMat.EmissionEnabled = true;
-                    ballMat.Emission = StitchPalette.CoralPrimary;
-                    ballMat.EmissionEnergyMultiplier = 2.2f;
+                    CelShadingMaterialFactory.SetColor(_ballMesh.MaterialOverride, StitchPalette.CoralPrimary);
+                    CelShadingMaterialFactory.SetEmission(_ballMesh.MaterialOverride, StitchPalette.CoralPrimary, 2.2f);
                 }
                 else if (ball.IsMagnetizedSet)
                 {
-                    ballMat.AlbedoColor = StitchPalette.OceanTurquoise;
-                    ballMat.EmissionEnabled = true;
-                    ballMat.Emission = StitchPalette.OceanTurquoise;
-                    ballMat.EmissionEnergyMultiplier = 1.2f;
+                    CelShadingMaterialFactory.SetColor(_ballMesh.MaterialOverride, StitchPalette.OceanTurquoise);
+                    CelShadingMaterialFactory.SetEmission(_ballMesh.MaterialOverride, StitchPalette.OceanTurquoise, 1.2f);
                 }
                 else
                 {
-                    ballMat.AlbedoColor = StitchPalette.WhiteLine;
-                    ballMat.EmissionEnabled = false;
+                    CelShadingMaterialFactory.SetColor(_ballMesh.MaterialOverride, StitchPalette.WhiteLine);
+                    CelShadingMaterialFactory.SetEmission(_ballMesh.MaterialOverride, StitchPalette.WhiteLine, 0f);
                 }
             }
 
@@ -51,10 +64,19 @@ namespace Ginga.Godot.Presentation
             _ballMesh.RotateY(ball.Spin.Z * 0.03f);
             _ballMesh.RotateZ(-ball.Velocity.X * 0.02f);
 
-            // 2. Sombra dinâmica diretamente sob a bola (quanto mais alta, menor/mais suave)
+            // 2. Sombra dinâmica diretamente sob a bola (Spec 01: fator 0.11, mínimo 0.38; opacidade 0.68 - 0.075*Z)
             _shadowMesh.Position = CoordConverter.ToGodotGround(ball.Position.XY, 0.018f);
-            float heightFactor = Mathf.Clamp(1.0f - (ball.Position.Z / 7.5f), 0.35f, 1.0f);
+            float heightFactor = Mathf.Clamp(1.0f - 0.11f * ball.Position.Z, 0.38f, 1.0f);
             _shadowMesh.Scale = new Vector3(heightFactor, 1f, heightFactor);
+            if (_shadowMesh.MaterialOverride is StandardMaterial3D shadowMat)
+            {
+                float alpha = Mathf.Clamp(0.68f - 0.075f * ball.Position.Z, 0.24f, 0.68f);
+                shadowMat.AlbedoColor = new Color(
+                    StitchPalette.SurfaceDark.R,
+                    StitchPalette.SurfaceDark.G,
+                    StitchPalette.SurfaceDark.B,
+                    alpha);
+            }
 
             // 3. Anel de Timing no ponto exato previsto de impacto/sweet-spot
             bool showRing = prediction.Valid && (ball.Phase == BallPhase.Live || ball.Phase == BallPhase.SpecialSuper);
@@ -89,16 +111,14 @@ namespace Ginga.Godot.Presentation
 
         private void BuildVisuals()
         {
-            // Esfera da bola (raio levemente ampliado para leitura arcade em 2.5D)
+            // Esfera da bola (raio levemente ampliado para leitura arcade em 3D V2)
             _ballMesh = new MeshInstance3D
             {
                 Name = "BallMesh",
                 Mesh = new SphereMesh { Radius = 0.22f, RadialSegments = 20, Rings = 12 },
-                MaterialOverride = new StandardMaterial3D
-                {
-                    AlbedoColor = StitchPalette.WhiteLine,
-                    Roughness = 0.35f
-                }
+                MaterialOverride = _useCelV2
+                    ? CelShadingMaterialFactory.CreateCelMaterial(StitchPalette.WhiteLine, _outlineEnabled ? 2.4f : 0f, rimStrength: 0.22f)
+                    : new StandardMaterial3D { AlbedoColor = StitchPalette.WhiteLine, Roughness = 0.35f }
             };
             AddChild(_ballMesh);
 

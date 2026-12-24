@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "description": "Presets e limites do sistema de câmeras traseiras 3D V2 (A/D/B/C + Auto) e referência lateral original (GA-06).",
+  "default_preset": "D",
+  "court_backline_x_m": 8.0,
+  "max_lateral_pan_m": 1.5,
+  "smooth_tau_s": 0.25,
+  "safe_margin_pct": 0.06,
+  "hud_top_px_1080p": 76.0,
+  "hud_bottom_px_1080p": 48.0,
+  "zoom_recover_delay_s": 0.5,
+  "safety_extra_zoom_max": 1.75,
+  "safety_zoom_speed_in": 3.5,
+  "safety_zoom_speed_out": 1.4,
+  "micro_zoom_max_pct": 0.08,
+  "micro_zoom_in_s": 0.12,
+  "micro_zoom_out_s": 0.22,
+  "presets": [
+    {
+      "id": "A",
+      "label": "Imersiva",
+      "height_m": 2.4,
+      "back_offset_m": 3.5,
+      "pitch_deg": 14.0,
+      "fov_deg": 60.0,
+      "use": "Proximidade, saque"
+    },
+    {
+      "id": "D",
+      "label": "Ginga",
+      "height_m": 4.0,
+      "back_offset_m": 5.0,
+      "pitch_deg": 22.0,
+      "fov_deg": 52.0,
+      "use": "Partida padrão"
+    },
+    {
+      "id": "B",
+      "label": "Clássica",
+      "height_m": 6.0,
+      "back_offset_m": 7.0,
+      "pitch_deg": 27.0,
+      "fov_deg": 50.0,
+      "use": "Dupla aberta"
+    },
+    {
+      "id": "C",
+      "label": "Tática",
+      "height_m": 14.0,
+      "back_offset_m": 5.0,
+      "pitch_deg": 49.0,
+      "fov_deg": 55.0,
+      "use": "Quadra completa"
+    }
+  ],
+  "lateral_reference": {
+    "pos_x": 0.0,
+    "pos_y": 11.8,
+    "pos_z": 13.8,
+    "pitch_deg": 40.0,
+    "fov_deg": 44.0
+  }
+}

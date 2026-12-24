@@ -17,7 +17,7 @@
 
 ## 2. Co-op Local (Mesma Tela — 2P + Steam Remote Play Together)
 
-Como a câmera 2.5D enquadra a quadra inteira (rede vertical fixa), **não há split-screen**. Suporta `2 Gamepads`, `1 Gamepad + 1 Teclado` ou `Teclado Dividido` (mapeado na Etapa 1).
+Tanto na vista lateral de referência quanto na câmera traseira 3D V2 (`A/D/B/C` + `Auto`), a tela é **compartilhada sem split-screen** — a proteção de enquadramento garante pés/cabeças da dupla, bola, sombra e anel visíveis em 2P. Suporta `2 Gamepads`, `1 Gamepad + 1 Teclado` ou `Teclado Dividido` (mapeado na Etapa 1), com conversão dos eixos de movimento conforme a orientação da câmera ativa antes de gravar o `InputFrame` (na traseira em `X` negativo: `(frente, -direita)`; na extremidade oposta: inversão de ambos os sinais; IA mantém eixos lógicos).
 
 ### Fluxo de Menus com 2 Cursores Simultâneos
 * **O Calçadão (Seleção de Dupla):** P1 e P2 escolhem arquétipos simultaneamente nos cards esquerdo e direito; ambos precisam apertar **Pronto (`A`)** para iniciar a run. A escolha da **Bola da Run** aceita input de ambos (com voto visual).

@@ -9,9 +9,9 @@
 
 | Pilar | Decisão | Justificativa Técnica |
 | :--- | :--- | :--- |
-| **Engine & Linguagem** | **Godot 4 (.NET / C#)** | Engine open-source (licença MIT), leve e sem custos/royalties; excelente suporte a câmera 2.5D inclinada com sprites 2D estilizados (estilo *Don't Starve*/*Hades*), integração via **GodotSteam** para PC/Steam e separação limpa de um núcleo C# puro determinístico para Rollback Netcode. |
+| **Engine & Linguagem** | **Godot 4 (.NET / C#)** | Engine open-source (licença MIT), leve e sem custos/royalties; excelente suporte a **3D Cel Shading Anime V2** (dois tons, contorno *inverted hull* ameixa `#151120`, pele fosca), integração via **GodotSteam** para PC/Steam e separação limpa de um núcleo C# puro determinístico para Rollback Netcode. |
 | **Escopo do Vertical Slice (MVP #1)** | **Fatia Jogável Enxuta (*Core Feel*)** | Validar primeiro se o loop **Tempo de Bola + 3 Toques + Shark Attack Meteoro + Bênção** é genuinamente viciante antes de produzir 4 biomas, 4 chefes e 30+ itens. |
-| **Arte no Protótipo** | **Greybox Estilizado (Paleta oficial Stitch)** | Foco total em leitura espacial (sombra, Anel de Timing, *hitstop*, partículas, áudio) usando `#151120`, `#ff5e3a`, `#e5c278` e `#84d2e4`; arte final ilustrada entra após aprovação no *Fun Test*. |
+| **Arte no Protótipo** | **Modelos 3D Provisórios + Prova Cel Shading V2 (Paleta Stitch)** | Foco em leitura espacial (câmeras `A/D/B/C` + `Auto`, sombra, Anel de Timing, *hitstop*, partículas, áudio) e prova de material **Cel Shading V2** usando `#151120`, `#ff5e3a`, `#e5c278` e `#84d2e4`; personagens finais (GLB com `Skeleton3D`) entram após aprovação da prova e critérios do Marco 1. |
 
 ---
 

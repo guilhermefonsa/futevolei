@@ -1,6 +1,6 @@
 # Ginga na Areia — Futevôlei Roguelite
 
-Jogo de **futevôlei arcade roguelite 2v2** em 2.5D estilizado (**Godot 4 — .NET / C#**), lúdico e inspirado na cultura brasileira praiana — combinando **tempo de bola**, **caos arcade estilo *Mario Strikers*** e **sinergias de dupla**.
+Jogo de **futevôlei arcade roguelite 2v2** em **3D Cel Shading Anime V2** (**Godot 4 — .NET / C#**), com câmera traseira ajustável em avaliação (`A/D/B/C` + `Auto`, mantendo lateral original para comparação), lúdico e inspirado na cultura brasileira praiana — combinando **tempo de bola**, **caos arcade estilo *Mario Strikers*** e **sinergias de dupla**.
 
 ## Documentação de Game Design
 - **[Game Design Document — Índice Mestre](docs/GDD.md)**

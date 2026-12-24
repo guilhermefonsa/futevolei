@@ -24,7 +24,7 @@ namespace Ginga.Godot.Presentation
         private readonly PlayerView[] _playerViews = new PlayerView[4];
 
         private Camera3D _camera;
-        private Vector3 _cameraBasePos;
+        private CameraRig _cameraRig;
         private CourtView _courtView;
         private BallAndTimingView _ballView;
         private MatchVfxController _vfx;
@@ -35,9 +35,9 @@ namespace Ginga.Godot.Presentation
         private bool _isTwoPlayerLocal = false;
         private int _setNumber = 1;
         private float _enemyServeDelay = 0f;
-        private float _shakeTimer = 0f;
-        private float _shakeIntensity = 0f;
         private bool _modalOpen = false;
+        private bool _useCelV2 = true;
+        private bool _outlineEnabled = true;
 
         public override void _Ready()
         {
@@ -47,7 +47,11 @@ namespace Ginga.Godot.Presentation
 
             _camera = GetNodeOrNull<Camera3D>(CameraPath);
             if (_camera != null)
-                _cameraBasePos = _camera.Position;
+            {
+                _cameraRig = new CameraRig { Name = "CameraRig" };
+                AddChild(_cameraRig);
+                _cameraRig.Initialize(_camera);
+            }
 
             _courtView = GetNodeOrNull<CourtView>(CourtPath);
             _ballView = GetNodeOrNull<BallAndTimingView>(BallViewPath);
@@ -123,14 +127,22 @@ namespace Ginga.Godot.Presentation
 
             if (_modalOpen)
             {
-                UpdateCameraShake(dt);
+                if (_cameraRig != null)
+                {
+                    var predModal = BallPhysics.PredictLanding(_sim.State.Ball, _sim.Config, _sim.Modifiers);
+                    _cameraRig.UpdateCamera(dt, _sim.State, predModal);
+                }
                 return;
             }
 
+            HandleCameraAndVisualInputs();
+
             // Captura inputs de P1 e P2 (ou Parceiro IA) e IA Inimiga
-            _inputs[0] = ReadPlayerInput("p1_", readPings: true);
+            CameraViewMode camMode = _cameraRig?.Mode ?? CameraViewMode.Manual;
+            TeamSide localSide = _cameraRig?.LocalTeamSide ?? TeamSide.Left;
+            _inputs[0] = ReadPlayerInput("p1_", readPings: true, camMode, localSide);
             _inputs[1] = _isTwoPlayerLocal
-                ? ReadPlayerInput("p2_", readPings: false)
+                ? ReadPlayerInput("p2_", readPings: false, camMode, localSide)
                 : PartnerAI.ComputePartnerInput(_sim.State, 1, 0, _sim.Config);
             _inputs[2] = PartnerAI.ComputeEnemyInput(_sim.State, 2, 3, _sim.Config);
             _inputs[3] = PartnerAI.ComputeEnemyInput(_sim.State, 3, 2, _sim.Config);
@@ -144,7 +156,49 @@ namespace Ginga.Godot.Presentation
 
             HandleJuiceAndEvents(ev);
             SyncViews(dt, ev);
-            UpdateCameraShake(dt);
+        }
+
+        private void HandleCameraAndVisualInputs()
+        {
+            if (_cameraRig != null)
+            {
+                if (Input.IsActionJustPressed("camera_cycle"))
+                    _hud?.ShowBanner(_cameraRig.CyclePreset(), StitchPalette.OceanTurquoise, 1.1f);
+                if (Input.IsActionJustPressed("camera_near"))
+                    _cameraRig.AdjustZoom(-0.35f);
+                if (Input.IsActionJustPressed("camera_far"))
+                    _cameraRig.AdjustZoom(0.35f);
+                if (Input.IsActionJustPressed("camera_toggle_auto"))
+                    _hud?.ShowBanner(_cameraRig.ToggleAutoMode(), StitchPalette.SandGold, 1.2f);
+                if (Input.IsActionJustPressed("camera_toggle_lateral"))
+                {
+                    bool switched = _cameraRig.TryToggleLateralReference(_sim.State.Ball.Phase, out string msg);
+                    _hud?.ShowBanner(msg, switched ? StitchPalette.OceanTurquoise : StitchPalette.CoralSoft, 1.2f);
+                }
+                if (Input.IsActionJustPressed("camera_toggle_reduced_motion"))
+                    _hud?.ShowBanner(_cameraRig.ToggleReducedMotion(), StitchPalette.SandGold, 1.2f);
+            }
+
+            if (Input.IsActionJustPressed("cel_toggle_v2"))
+            {
+                _useCelV2 = !_useCelV2;
+                ApplyVisualModeToScene();
+                _hud?.ShowBanner(_useCelV2 ? "MATERIAL: CEL SHADING V2" : "MATERIAL: PBR BASE", StitchPalette.SandGold, 1.1f);
+            }
+
+            if (Input.IsActionJustPressed("cel_toggle_outline"))
+            {
+                _outlineEnabled = !_outlineEnabled;
+                ApplyVisualModeToScene();
+                _hud?.ShowBanner(_outlineEnabled ? "CONTORNO #151120: ON" : "CONTORNO: OFF", StitchPalette.SandGold, 1.1f);
+            }
+        }
+
+        private void ApplyVisualModeToScene()
+        {
+            _ballView?.SetVisualMode(_useCelV2, _outlineEnabled);
+            for (int i = 0; i < 4; i++)
+                _playerViews[i]?.SetVisualMode(_useCelV2, _outlineEnabled);
         }
 
         private void HandleServePhase(float dt)
@@ -189,6 +243,7 @@ namespace Ginga.Godot.Presentation
             if (ev.SharkAttackLaunched)
             {
                 TriggerShake(0.28f, 0.32f);
+                _cameraRig?.TriggerMicroZoom(0.08f);
                 _vfx?.EmitSuperExplosion(ballWorld);
                 _sfx?.PlayMeteorImpact();
                 _hud?.ShowBanner("SHARK ATTACK METEORO!", StitchPalette.CoralPrimary, 1.35f);
@@ -203,6 +258,7 @@ namespace Ginga.Godot.Presentation
             else if (ev.SpecialTriggered)
             {
                 TriggerShake(0.14f, 0.15f);
+                _cameraRig?.TriggerMicroZoom(0.06f);
                 _vfx?.EmitPerfectTouch(ballWorld);
                 _sfx?.PlayTouch(TimingGrade.Perfect);
                 string skillName = ev.SpecialArchetype == ArchetypeId.MalandroOrla
@@ -214,7 +270,11 @@ namespace Ginga.Godot.Presentation
             {
                 _sfx?.PlayTouch(ev.TouchGrade);
                 if (ev.TouchGrade == TimingGrade.Perfect)
+                {
                     _vfx?.EmitPerfectTouch(ballWorld);
+                    if (_sim.State.Ball.TouchesOnCurrentSide == 2)
+                        _cameraRig?.TriggerMicroZoom(0.06f);
+                }
 
                 if (ev.TouchTeam == TeamSide.Left)
                 {
@@ -276,6 +336,7 @@ namespace Ginga.Godot.Presentation
                 _playerViews[i].SyncState(state.Players[i], ping);
             }
 
+            _cameraRig?.UpdateCamera(dt, state, prediction);
             _hud?.SyncState(state, _setNumber, _isTwoPlayerLocal);
         }
 
@@ -289,15 +350,16 @@ namespace Ginga.Godot.Presentation
             SyncViews(0f, default);
         }
 
-        private static InputFrame ReadPlayerInput(string prefix, bool readPings)
+        private static InputFrame ReadPlayerInput(string prefix, bool readPings, CameraViewMode camMode, TeamSide localSide)
         {
-            float x = Input.GetAxis(prefix + "move_left", prefix + "move_right");
-            // No Core: +Y é fundo da quadra (cima da tela), -Y é frente (baixo da tela)
-            float y = Input.GetAxis(prefix + "move_down", prefix + "move_up");
+            float right = Input.GetAxis(prefix + "move_left", prefix + "move_right");
+            // Na tela: cima = frente (+1), baixo = trás (-1)
+            float forward = Input.GetAxis(prefix + "move_down", prefix + "move_up");
+            Vec2 coreMove = CameraInputMapper.ToCoreMove(new Vec2(right, forward), camMode, localSide);
 
             return new InputFrame
             {
-                Move = new Vec2(x, y),
+                Move = coreMove,
                 TouchPressed = Input.IsActionJustPressed(prefix + "touch"),
                 AttackPressed = Input.IsActionJustPressed(prefix + "attack"),
                 DivePressed = Input.IsActionJustPressed(prefix + "dive"),
@@ -310,27 +372,7 @@ namespace Ginga.Godot.Presentation
 
         private void TriggerShake(float duration, float intensity)
         {
-            _shakeTimer = Mathf.Max(_shakeTimer, duration);
-            _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
-        }
-
-        private void UpdateCameraShake(float dt)
-        {
-            if (_camera == null)
-                return;
-
-            if (_shakeTimer > 0f)
-            {
-                _shakeTimer = Mathf.Max(0f, _shakeTimer - dt);
-                float ox = (float)GD.RandRange(-_shakeIntensity, _shakeIntensity);
-                float oy = (float)GD.RandRange(-_shakeIntensity, _shakeIntensity);
-                _camera.Position = _cameraBasePos + new Vector3(ox, oy, 0f);
-            }
-            else
-            {
-                _camera.Position = _cameraBasePos;
-                _shakeIntensity = 0f;
-            }
+            _cameraRig?.TriggerShake(duration, intensity);
         }
     }
 }
