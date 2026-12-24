@@ -18,6 +18,7 @@ description: Restrições de engine, arquitetura e padrões do projeto Ginga na 
 - Toda decisão de gameplay deve respeitar as 7 especificações em `docs/specs/` e o Design System **Ginga na Areia** em `docs/STITCH_DESIGN.md`.
 
 ## Colaboração Dev (Antigravity) ↔ Criativo (Codex)
+- Consulte o [fluxo de retomada](README.md#continuidade-entre-agentes). Vincule a demanda DEV/CRI ao cartão de produção correspondente e confira a revisão da entrega antes de validar.
 - **Divisão de papéis:**
   - **Antigravity (Dev):** Arquitetura `Ginga.Core` (`120 Hz`), física determinística, rede/rollback (`GodotSteam`), loaders JSON, CI/testes automatizados, cenas e scripts Godot 4 (`godot/`).
   - **Codex (Criativo):** Direção de arte, paleta/identidade visual, sprites/animações/VFX, lore, copy/HUD (PT-BR/EN), design sonoro e conteúdo de personagens, biomas e chefes.

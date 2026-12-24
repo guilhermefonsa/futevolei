@@ -17,6 +17,8 @@
 
 ## 2. Protocolo de Uso (Como Demandar e Responder)
 
+Ao retomar ou devolver uma demanda, siga o [fluxo de continuidade](../README.md#continuidade-entre-agentes). Nas notas, identifique o cartão pelo ID GA ou título e diferencie a revisão de base do commit que contém a entrega. Registre pendências locais e o que o próximo agente consegue reproduzir.
+
 1. **IDs únicos:** Use `DEV-XXX` para demandas abertas pelo Desenvolvimento → Criativo, e `CRI-XXX` para demandas abertas pelo Criativo → Desenvolvimento.
 2. **Status permitidos:**
    - `ABERTA` — aguardando leitura/ação do outro agente.
