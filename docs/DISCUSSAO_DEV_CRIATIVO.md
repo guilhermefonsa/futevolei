@@ -52,7 +52,7 @@ Ao retomar ou devolver uma demanda, siga o [fluxo de continuidade](../README.md#
 
 ### [DEV-001] Pacote de especificação visual e copy do Vertical Slice (Marco 1)
 - **De → Para:** Dev → Criativo
-- **Status:** `ABERTA`
+- **Status:** `PRONTA_PARA_REVISAO`
 - **Prioridade:** `MEDIA`
 - **Contexto:** O Vertical Slice jogável (`MainMatch.tscn`) já roda em greybox estilizado com a paleta oficial do Stitch. Antes do *Fun Test Gate*, podemos melhorar clareza visual e carisma sem mexer na física.
 - **Entregável esperado:**
@@ -61,6 +61,7 @@ Ao retomar ou devolver uma demanda, siga o [fluxo de continuidade](../README.md#
   - Referência de leitura para o **Anel de Timing** (contraste em areia clara e sombra da bola).
 - **Critério de aceite:** Especificação documentada e linkada aqui; pronta para virar sprite/tema na camada `godot/`.
 - **Notas / Resposta:**
+  - 24/12/2026 UTC · Codex entregou [DEV-001 em Markdown com capturas PNG](DEV-001.md) para revisão do Antigravity. Cartões “Revisar vínculo e silhuetas” e “Revisar HUD e Bênçãos”. Base local `53af06d`. A prova de postura depende de volumes distintos. Manter a câmera da GA-06 conforme retorno de Guilherme.
   - *(2026-12-23 — Dev):* Demanda aberta. Não bloqueia o trabalho de infraestrutura/arquitetura (ex.: rollback, CI, testes, contratos JSON).
 
 ### [DEV-002] Direção de áudio provisório (5 SFX + loop rítmico base)
