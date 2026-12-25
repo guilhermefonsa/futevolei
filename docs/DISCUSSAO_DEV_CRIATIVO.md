@@ -66,12 +66,13 @@ Ao retomar ou devolver uma demanda, siga o [fluxo de continuidade](../README.md#
 
 ### [DEV-002] Direção de áudio provisório (5 SFX + loop rítmico base)
 - **De → Para:** Dev → Criativo
-- **Status:** `ABERTA`
+- **Status:** `PRONTA_PARA_REVISAO`
 - **Prioridade:** `BAIXA`
 - **Contexto:** Atualmente usamos `ProceduralSfxPlayer.cs` para SFX básicos. Para o *Fun Test* final, SFX com timbre praiano real aumentam muito a sensação de impacto do 3º toque.
 - **Entregável esperado:** Especificação/referência (ou arquivos `.ogg`/`.wav` em `godot/audio/`) para: toque ruim, toque bom, toque perfeito, apito e impacto de *Shark Attack Meteoro*.
 - **Critério de aceite:** Specs/arquivos prontos com nomes padronizados para troca no `ProceduralSfxPlayer` sem alterar `Ginga.Core`.
 - **Notas / Resposta:**
+  - 24/12/2026 UTC · D12 · Guilherme aprovou [cinco efeitos e Manhã na Orla V2](DEV-002.md). Base `24d1c6a`. Cartão “Avaliar contatos e pings”. Antigravity assume a revisão técnica e a integração em Godot após a DEV-001. Usar os seis WAVs da tabela. Verificar o apito sobre o contato, o loop de 48 s e os pings com e sem áudio. Devolver build e commit ao Codex.
   - *(2026-12-23 — Dev):* Demanda aberta sem bloqueio técnico.
 
 ---

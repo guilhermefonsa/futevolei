@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ginga na Areia · Escuta da DEV-002</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1000px;background:#171222;color:#fff7e6;font:16px/1.45 system-ui;padding:4vw}h1,h2{margin:6px 0;line-height:1.07;letter-spacing:-.035em}h1{font-size:clamp(32px,6vw,58px);font-style:italic}b,small{color:#84d2e4}section{background:#282037;border-radius:20px;padding:22px;margin:18px 0}button,a{font:inherit;color:inherit}button{cursor:pointer;border:0;background:#fff7e6;color:#171222;padding:10px 16px;font-weight:700;border-radius:10px}button:hover,button:focus-visible{outline:3px solid #84d2e4}button:disabled{opacity:.5;cursor:default}button.hot{background:#ff7959}article{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid #ffffff20}article:last-child{border:0}article small{display:block}a{font-size:14px}#answers{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#answers[hidden]{display:none}audio{width:100%;margin-top:12px}#score{white-space:pre-line}input{accent-color:#ff7959}label{display:inline-flex;align-items:center;gap:8px}footer{color:#d5ccdf;font-size:14px} @media(max-width:590px){article{grid-template-columns:1fr auto auto;gap:8px}article div{grid-column:1/-1}section{padding:15px}}
+</style>
+<main>
+<b>GINGA NA AREIA &nbsp; / &nbsp; DEV-002</b>
+<h1>O som da orla · V2</h1>
+<p>Comece com volume baixo. Conheça os três toques e depois tente reconhecê-los sem ver o nome.</p>
+<section><h2>Contatos e sinais</h2><div id="tracks"></div></section>
+<section><h2>Qual foi o toque?</h2>
+<p id="score" role="status">Nove tentativas em ordem aleatória. Cada toque aparece três vezes. Meta de oito acertos.</p>
+<button class="hot" id="start">Iniciar teste</button>
+<div id="answers" hidden><button>Ruim</button><button>Bom</button><button>Perfeito</button><button id="cancel">Encerrar</button></div>
+</section>
+<section><h2>Manhã na Orla</h2>
+<p>48 segundos · Ouça a entrada da guitarra, a pausa e a resposta dos metais. Ative a repetição para conferir o retorno ao começo.</p>
+<label><input type="checkbox" id="repeat" checked> Repetir a trilha</label> · <a download href="v2/orla.wav">WAV</a> · <a download href="v2/orla.mp3">MP3</a>
+<audio controls loop preload="auto" src="v2/orla.wav" id="music"></audio>
+<div id="parts"></div>
+<details><summary>Comparar com a base original de 8 s</summary><audio controls src="orla.wav" id="original"></audio></details></section>
+<footer>Sound · 24/12/2026 UTC · Contatos e montagem V2 em avaliação. A página funciona offline. Nenhuma resposta é enviada. Para testar com música, reduza o volume da base.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const files=['v2/touch_poor','v2/touch_good','touch_perfect','whistle','meteor'];
+const names=['Ruim','Bom','Perfeito','Apito','Shark Attack Meteoro'];
+const samples=files.map(name=>new Audio(name+'.wav'));
+const buttons=[],start=el('start'),answers=el('answers'),score=el('score'),music=el('music');
+let order=[],results=[],ready=false,serial=0;
+music.volume=.25;
+const original=el('original');original.volume=.25;
+original.onplay=()=>music.pause();music.onplay=()=>original.pause();
+['Percussão','Guitarra','Pausa rítmica','Retomada','Metais','Volta à base'].forEach((part,i)=>{
+ const b=document.createElement('button');b.textContent='0:'+String(i*8).padStart(2,'0')+' '+part;
+ b.style.cssText='margin:0 5px 8px 0;font-size:14px';b.onclick=()=>{music.currentTime=i*8;music.play()};el('parts').append(b)
+});
+const previous=['touch_poor','touch_good'].map(name=>new Audio(name+'.wav'));
+el('repeat').onchange=e=>music.loop=e.target.checked;
+function play(i,blind=false){
+  const id=++serial;
+  [...samples,...previous].forEach(a=>a.pause());
+  const a=samples[i];a.currentTime=0;
+  // Compensação aproximada de energia dos três clipes, apenas na prova.
+  a.volume=blind?[.92,.92,1][i]:.8;
+  a.play().then(()=>{if(id===serial&&blind)ready=true}).catch(()=>{
+    if(id===serial)score.textContent='Não foi possível tocar o WAV. Confira os arquivos na pasta da página.';
+  });
+}
+files.forEach((file,i)=>{
+ const row=document.createElement('article');
+ row.innerHTML='<div>'+names[i]+'<small>'+['130 ms','96 ms','600 ms','600 ms','900 ms'][i]+'</small></div><button>▶ '+(i<2?'Ouvir V2':'Ouvir')+'</button><a download href="'+file+'.wav">WAV</a><a download href="'+file+'.mp3">MP3</a>';
+ const btn=row.querySelector('button');btn.onclick=()=>play(i);buttons.push(btn);
+ if(i<2){
+  const old=document.createElement('button');old.textContent='Ouvir V1';old.style.cssText='background:transparent;color:#84d2e4;padding:0 8px 0 0;font-size:14px';
+  old.onclick=()=>{[...samples,...previous].forEach(a=>a.pause());previous[i].currentTime=0;previous[i].volume=.8;previous[i].play()};
+  buttons.push(old);row.firstChild.append(old)
+ }
+ el('tracks').append(row);
+});
+function round(){
+ ready=false;score.textContent='Tentativa '+(results.length+1)+' de 9 · Qual foi o toque?';
+ start.textContent='Ouvir novamente';play(order[results.length],true);
+}
+function stop(){
+ serial++;samples.forEach(a=>a.pause());ready=false;answers.hidden=true;
+ buttons.forEach(b=>b.disabled=false);start.textContent='Novo teste';
+}
+start.onclick=()=>{
+ if(answers.hidden){
+   results=[];order=[0,0,0,1,1,1,2,2,2];
+   for(let i=8;i>0;i--){let j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+   music.pause();original.pause();answers.hidden=false;buttons.forEach(b=>b.disabled=true);
+ }
+ round();
+};
+el('cancel').onclick=()=>{stop();score.textContent='Teste encerrado.'};
+Array.from(answers.children).slice(0,3).forEach((b,i)=>b.onclick=()=>{
+ if(!ready)return;
+ results.push(i);
+ if(results.length<9){round();return}
+ stop();
+ const hits=results.filter((v,k)=>order[k]===v).length;
+ const misses=results.map((v,k)=>order[k]===v?'':names[order[k]]+' ouvido como '+names[v].toLowerCase()).filter(Boolean);
+ score.textContent=hits+'/9 · '+(hits>=8?'Meta atingida':'Vale revisar os timbres')+'\n'+
+ names.slice(0,3).map((n,j)=>n+' '+results.filter((v,k)=>order[k]===j&&v===j).length+'/3').join(' · ')+
+ (misses.length?'\n'+misses.join(' · '):'');
+});
+</script></html>
